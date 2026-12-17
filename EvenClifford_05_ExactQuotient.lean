@@ -961,3 +961,76 @@ private theorem sumNat_sub (r : Nat) (f g : Nat → Int) :
     rw [ih]
     omega
 
+/-- Аддитивность антидиагонального функционала `tauM m` относительно разности матриц. -/
+theorem tauM_matSub (m : Nat) (X Y : Mat (2 * m)) :
+    tauM m (matSub X Y) = tauM m X - tauM m Y := by
+  unfold tauM
+  have hfun :
+      (fun u => if hu : u < 2 * m then
+        matSub X Y ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0) =
+      (fun u =>
+        (if hu : u < 2 * m then X ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0) -
+        (if hu : u < 2 * m then Y ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0)) := by
+    funext u
+    by_cases hu : u < 2 * m
+    · simp only [hu, dite_true, matSub]
+    · simp only [hu, dite_false]
+      omega
+  rw [hfun]
+  exact sumNat_sub m _ _
+
+/-- Критерий принадлежности одному смежному классу: для кососимметрических `X, Y : Mat (2 * m)`
+    при `m ≥ 2` разность `matSub X Y` лежит в `InGeneratedLattice m` тогда и только тогда,
+    когда значения `syndromeOf m X` и `syndromeOf m Y` совпадают по всем компонентам.
+    Для отрицательных элементов переход опирается на евклидов остаток `Int.emod` (`%` в Lean 4),
+    для которого `(a - b) % k = 0 ↔ a % k = b % k` при `k ∈ {2, 4}`.
+    Примечание к `cl40_index_log2_eq_50`: значение `50 = 7 * 7 + 1` отвечает параметру
+    `m = 7` (кососимметрические матрицы `14 × 14`, алгебра `so(14)`), а не спинорному
+    модулю размерности `8` (`m = 4`, где `quotientIndexLog2 4 = 17`). -/
+theorem coset_eq_iff_syndromeOf_eq (m : Nat) (hm : 2 ≤ m) (X Y : Mat (2 * m))
+    (hX : IsSkew X) (hY : IsSkew Y) :
+    InGeneratedLattice m (matSub X Y) ↔ syndromeOf m X = syndromeOf m Y := by
+  rw [← syndromeOf_zero_iff_inGenerated m hm (matSub X Y) (isSkew_matSub X Y hX hY)]
+  have hPairEq :
+      (∀ x y : Fin (2 * m), (syndromeOf m (matSub X Y)).pairDiff x y = 0) ↔
+      ((syndromeOf m X).pairDiff = (syndromeOf m Y).pairDiff) := by
+    constructor
+    · intro h
+      funext x y
+      have hxy := h x y
+      dsimp only [syndromeOf, matSub] at hxy ⊢
+      omega
+    · intro h x y
+      have hxy := congrFun (congrFun h x) y
+      dsimp only [syndromeOf, matSub] at hxy ⊢
+      omega
+  have hAntiEq :
+      (∀ u : Fin (2 * m), (syndromeOf m (matSub X Y)).antiMod2 u = 0) ↔
+      ((syndromeOf m X).antiMod2 = (syndromeOf m Y).antiMod2) := by
+    constructor
+    · intro h
+      funext u
+      have hu := h u
+      dsimp only [syndromeOf, matSub] at hu ⊢
+      omega
+    · intro h u
+      have hu := congrFun h u
+      dsimp only [syndromeOf, matSub] at hu ⊢
+      omega
+  have hTauEq :
+      (syndromeOf m (matSub X Y)).tauMod4 = 0 ↔
+      (syndromeOf m X).tauMod4 = (syndromeOf m Y).tauMod4 := by
+    dsimp only [syndromeOf]
+    rw [tauM_matSub m X Y]
+    omega
+  rw [hPairEq, hAntiEq, hTauEq]
+  have hExt : ∀ a b : SyndromeData m,
+      (a.pairDiff = b.pairDiff ∧ a.antiMod2 = b.antiMod2 ∧ a.tauMod4 = b.tauMod4) ↔
+      a = b := by
+    intro a b
+    cases a
+    cases b
+    simp
+  exact hExt (syndromeOf m X) (syndromeOf m Y)
+
+end EvenClifford05ExactQuotient
