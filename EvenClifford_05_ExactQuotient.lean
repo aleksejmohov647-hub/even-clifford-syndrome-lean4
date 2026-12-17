@@ -736,7 +736,10 @@ theorem inGeneratedLattice_iff_inLatticeInv (m : Nat) (hm : 2 ≤ m) (X : Mat (2
     intro u huv
     exact offdiagBlock_in_generated m X u v huv hvm
       (hPair ⟨u, by omega⟩ ⟨v, by omega⟩)
-      (hPair ⟨u, by omega⟩ (comp ⟨v, by omega⟩))
+      (by
+        have h2 := hPair ⟨u, by omega⟩ (comp ⟨v, by omega⟩)
+        rw [comp_comp] at h2
+        exact h2)
   let d : Nat → Int := fun u =>
     if hu : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) else 0
   let k : Nat → Int := fun u => d u / 2
@@ -762,7 +765,7 @@ theorem inGeneratedLattice_iff_inLatticeInv (m : Nat) (hm : 2 ≤ m) (X : Mat (2
         simp only [sumNat]
         rw [ih (by omega), dite_eq_left (by omega)]
         have hcomp : (⟨2 * m - 1 - n, by omega⟩ : Fin (2 * m)) = comp ⟨n, by omega⟩ :=
-          Fin.ext (by dsimp [comp]; omega)
+          Fin.ext (by dsimp [comp])
         have hdn : X ⟨n, by omega⟩ (comp ⟨n, by omega⟩) = 2 * k n := by
           have h1 := hd_eq n
           dsimp only [d] at h1
@@ -808,7 +811,7 @@ theorem four_skew_in_generated (m : Nat) (hm : 2 ≤ m) (X : Mat (2 * m))
         simp only [sumNat]
         rw [dite_eq_left (by omega)]
         have hcomp : (⟨2 * m - 1 - n, by omega⟩ : Fin (2 * m)) = comp ⟨n, by omega⟩ :=
-          Fin.ext (by dsimp [comp]; omega)
+          Fin.ext (by dsimp [comp])
         rw [hcomp]
         have hn := hM ⟨n, by omega⟩
         have hprev := ih (by omega)
