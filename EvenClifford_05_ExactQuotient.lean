@@ -2348,7 +2348,7 @@ def packTriCol (m : Nat) (f : Fin m → Fin m → Bool)
   | 0, _ => []
   | k + 1, hk =>
     packTriCol m f j hj k (Nat.le_of_succ_le hk) ++
-      [f ⟨k, Nat.lt_of_lt_of_le hk hj⟩ ⟨j, hj⟩]
+      [f ⟨k, Nat.lt_trans hk hj⟩ ⟨j, hj⟩]
 
 /-- Упаковка строго верхнего треугольника `0 ≤ i < j < r` (при `r ≤ m`). -/
 def packTri (m : Nat) (f : Fin m → Fin m → Bool) :
@@ -2391,7 +2391,10 @@ theorem length_packTri (m : Nat) (f : Fin m → Fin m → Bool) :
       | zero => rfl
       | succ s =>
         rw [Nat.add_sub_cancel]
-        omega
+        calc
+          (s + 1 + 1) * (s + 1) = (s + 1) * (s + 1 + 1) := Nat.mul_comm _ _
+          _ = (s + 1) * s + (s + 1) * 2 := Nat.mul_add (s + 1) s 2
+          _ = (s + 1) * s + 2 * (s + 1) := by rw [Nat.mul_comm (s + 1) 2]
     omega
 
 /-- Длина вектора `packVec m g r hr` равна `r`. -/
@@ -2423,5 +2426,3 @@ theorem length_packBitSyndrome (m : Nat) (b : BitSyndrome m) :
   exact bitSyndrome_slot_count_eq_quotientIndexLog2 m
 
 end AuditModule4
-
-
