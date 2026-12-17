@@ -1206,4 +1206,80 @@ theorem witnessMatrix_recovers_bits (m : Nat) (b : BitSyndrome m) :
           omega
     exact hsplit m (Nat.le_refl m)
 
+/-- Вспомогательная лемма: `boolToInt` инъективен на `Bool`. -/
+private theorem boolToInt_ne_of_ne {x y : Bool} (h : x ≠ y) :
+    boolToInt x ≠ boolToInt y := by
+  cases x <;> cases y
+  · exact absurd rfl h
+  · decide
+  · decide
+  · exact absurd rfl h
+
+/-- Индуктивная конгруэнтность `sumNat` по поточечному равенству на `{0, ..., r - 1}`. -/
+private theorem sumNat_congr_lt (r : Nat) (f g : Nat → Int)
+    (h : ∀ k, k < r → f k = g k) :
+    sumNat r f = sumNat r g := by
+  induction r with
+  | zero => rfl
+  | succ n ih =>
+    simp only [sumNat]
+    rw [ih (fun k hk => h k (by omega)), h n (by omega)]
+
+/-- Различные наборы независимых битов `b₁ ≠ b₂ : BitSyndrome m` дают
+    матрицы `witnessMatrix m b₁` и `witnessMatrix m b₂`, которые различаются
+    хотя бы по одному из инвариантов факторпространства:
+    парной разности `pairUpper`, парной сумме `pairCross`,
+    чётности антидиагонали или функционалу `tauM`. -/
+theorem witnessMatrix_coset_ne_of_bit_ne (m : Nat) (b₁ b₂ : BitSyndrome m)
+    (hdiff :
+      (∃ u v : Fin m, u.val < v.val ∧ b₁.pairUpper u v ≠ b₂.pairUpper u v) ∨
+      (∃ u v : Fin m, u.val < v.val ∧ b₁.pairCross u v ≠ b₂.pairCross u v) ∨
+      (∃ u : Fin m, b₁.antiBit u ≠ b₂.antiBit u) ∨
+      ((∀ u : Fin m, b₁.antiBit u = b₂.antiBit u) ∧ 0 < m ∧ b₁.tauBit ≠ b₂.tauBit)) :
+    (∃ u v : Fin m, u.val < v.val ∧
+      witnessMatrix m b₁ ⟨u.val, by omega⟩ ⟨v.val, by omega⟩ -
+        witnessMatrix m b₁ ⟨2 * m - 1 - u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩ ≠
+      witnessMatrix m b₂ ⟨u.val, by omega⟩ ⟨v.val, by omega⟩ -
+        witnessMatrix m b₂ ⟨2 * m - 1 - u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩) ∨
+    (∃ u v : Fin m, u.val < v.val ∧
+      witnessMatrix m b₁ ⟨u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩ +
+        witnessMatrix m b₁ ⟨2 * m - 1 - u.val, by omega⟩ ⟨v.val, by omega⟩ ≠
+      witnessMatrix m b₂ ⟨u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩ +
+        witnessMatrix m b₂ ⟨2 * m - 1 - u.val, by omega⟩ ⟨v.val, by omega⟩) ∨
+    (∃ u : Fin m,
+      witnessMatrix m b₁ ⟨u.val, by omega⟩ ⟨2 * m - 1 - u.val, by omega⟩ % 2 ≠
+      witnessMatrix m b₂ ⟨u.val, by omega⟩ ⟨2 * m - 1 - u.val, by omega⟩ % 2) ∨
+    (tauM m (witnessMatrix m b₁) ≠ tauM m (witnessMatrix m b₂)) := by
+  have r₁ := witnessMatrix_recovers_bits m b₁
+  have r₂ := witnessMatrix_recovers_bits m b₂
+  rcases hdiff with hU | hC | hA | ⟨hAeq, hm, hT⟩
+  · rcases hU with ⟨u, v, huv, hne⟩
+    left
+    refine ⟨u, v, huv, ?_⟩
+    rw [(r₁.1 u v huv).1, (r₁.1 u v huv).2, (r₂.1 u v huv).1, (r₂.1 u v huv).2]
+    have hbt := boolToInt_ne_of_ne hne
+    omega
+  · rcases hC with ⟨u, v, huv, hne⟩
+    right; left
+    refine ⟨u, v, huv, ?_⟩
+    rw [(r₁.2.1 u v huv).1, (r₁.2.1 u v huv).2, (r₂.2.1 u v huv).1, (r₂.2.1 u v huv).2]
+    have hbt := boolToInt_ne_of_ne hne
+    omega
+  · rcases hA with ⟨u, hne⟩
+    right; right; left
+    refine ⟨u, ?_⟩
+    rw [r₁.2.2.1 u, r₂.2.2.1 u]
+    exact boolToInt_ne_of_ne hne
+  · right; right; right
+    rw [r₁.2.2.2, r₂.2.2.2]
+    have hsum :
+        sumNat m (fun k => if hk : k < m then boolToInt (b₁.antiBit ⟨k, hk⟩) else 0) =
+        sumNat m (fun k => if hk : k < m then boolToInt (b₂.antiBit ⟨k, hk⟩) else 0) :=
+      sumNat_congr_lt m _ _ (fun k hk => by simp only [hk, dite_true, hAeq ⟨k, hk⟩])
+    rw [hsum]
+    simp only [hm, ite_true]
+    have hbt := boolToInt_ne_of_ne hT
+    omega
+
 end EvenClifford05ExactQuotient
+
