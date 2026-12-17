@@ -319,3 +319,164 @@ theorem antidiagSum_apply (m : Nat) (c : Nat → Int) (r : Nat) (hr : r ≤ m)
     rw [ih (by omega)]
     simp only [sumNat]
     rw [dite_eq_left hkm]
+/-- Поэлементное совпадение `reconstructFromBlocks m X = X` для любой
+    кососимметрической матрицы `X`. -/
+theorem reconstructFromBlocks_eq_self (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X) :
+    reconstructFromBlocks m X = X := by
+  funext i j
+  by_cases hij : i = j
+  · subst hij
+    have hdiag : X i i = 0 := by have := hSkew i i; omega
+    have hF0 : ∀ a b : Fin (2 * m), F a b i i = 0 := by
+      intro a b
+      have := F_skew a b i i
+      omega
+    unfold reconstructFromBlocks matAdd
+    rw [hdiag, sumMat_apply, antidiagSum_apply m _ m (Nat.le_refl m)]
+    have hoff0 : sumNat m (fun v => sumMat m v (fun u => offdiagBlock m X u v) i i) = 0 := by
+      suffices ∀ r, sumNat r (fun v => sumMat m v (fun u => offdiagBlock m X u v) i i) = 0
+        from this m
+      intro r; induction r with
+      | zero => rfl
+      | succ k ih =>
+        simp only [sumNat]
+        rw [ih, Int.zero_add, sumMat_apply]
+        suffices ∀ s, sumNat s (fun u => offdiagBlock m X u k i i) = 0 from this k
+        intro s; induction s with
+        | zero => rfl
+        | succ l ihl =>
+          simp only [sumNat]
+          rw [ihl, Int.zero_add]
+          unfold offdiagBlock
+          by_cases hl : l < m <;> by_cases hk : k < m <;> simp [hl, hk, matAdd, matSmul, hF0]
+    have hanti0 : sumNat m (fun u =>
+        if hu : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) * K ⟨u, by omega⟩ i i else 0) = 0 := by
+      suffices ∀ r, sumNat r (fun u =>
+          if hu : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) * K ⟨u, by omega⟩ i i else 0) = 0
+        from this m
+      intro r; induction r with
+      | zero => rfl
+      | succ k ih =>
+        simp only [sumNat]
+        rw [ih, Int.zero_add]
+        by_cases hk : k < m <;> simp [hk, K, hF0]
+    rw [hoff0, hanti0]
+    rfl
+  · let pi := pairRep m i
+    let pj := pairRep m j
+    have hpi_lt : pi < m := by
+      dsimp [pi, pairRep]; split <;> omega
+    have hpj_lt : pj < m := by
+      dsimp [pj, pairRep]; split <;> omega
+    have hF_eval : ∀ a b : Fin (2 * m),
+        F a b i j = if a = i ∧ b = j then 1 else if a = j ∧ b = i then -1 else 0 := by
+      intro a b
+      unfold F b2i
+      by_cases hab : a = b
+      · subst hab
+        have h1 : ¬ (a = i ∧ a = j) := fun h => hij (h.1.symm.trans h.2)
+        have h2 : ¬ (a = j ∧ a = i) := fun h => hij (h.2.symm.trans h.1)
+        simp [h1, h2]
+      · rw [fin_bne_true hab]
+        by_cases hai : a = i <;> by_cases hbj : b = j <;>
+          by_cases haj : a = j <;> by_cases hbi : b = i
+        all_goals simp [hai, hbj, haj, hbi, fin_beq_false]
+    have hpair_eq : ∀ (x : Fin (2 * m)),
+        let px := pairRep m x
+        x = ⟨px, by dsimp [px, pairRep]; split <;> omega⟩ ∨
+        x = comp ⟨px, by dsimp [px, pairRep]; split <;> omega⟩ := by
+      intro x
+      dsimp [pairRep]
+      by_cases hx : x.val < m
+      · left; ext; simp [hx]
+      · right; ext; simp [hx, comp]; omega
+    have hrc : ∀ x : Fin (2 * m), pairRep m (comp x) = pairRep m x := by
+      intro x; dsimp [pairRep, comp]
+      by_cases h1 : x.val < m <;> by_cases h2 : 2 * m - 1 - x.val < m <;> omega
+    unfold reconstructFromBlocks matAdd
+    rw [sumMat_apply, antidiagSum_apply m _ m (Nat.le_refl m)]
+    by_cases hsame : pi = pj
+    · have hj_ci : j = comp i := by
+        rcases hpair_eq i with hi | hi <;> rcases hpair_eq j with hj | hj
+        · exfalso; apply hij; rw [hi, hj]; ext; exact hsame
+        · rw [hi, hj]; ext; simp only [comp]; omega
+        · rw [hi, hj, comp_comp]; ext; exact hsame.symm
+        · exfalso; apply hij; rw [hi, hj]; ext; simp only [comp]; omega
+      have hoff0 : sumNat m (fun v => sumMat m v (fun u => offdiagBlock m X u v) i j) = 0 := by
+        suffices ∀ r, sumNat r (fun v => sumMat m v (fun u => offdiagBlock m X u v) i j) = 0
+          from this m
+        intro r; induction r with
+        | zero => rfl
+        | succ k ih =>
+          simp only [sumNat]
+          rw [ih, Int.zero_add, sumMat_apply]
+          suffices ∀ s, s ≤ k → sumNat s (fun u => offdiagBlock m X u k i j) = 0
+            from this k (Nat.le_refl k)
+          intro s hs; induction s with
+          | zero => rfl
+          | succ l ihl =>
+            simp only [sumNat]
+            rw [ihl (by omega), Int.zero_add]
+            unfold offdiagBlock
+            by_cases hl : l < m
+            · rw [dite_eq_left hl]
+              by_cases hk : k < m
+              · rw [dite_eq_left hk]
+                have hlk : l ≠ k := by omega
+                have hno : ∀ (a b : Fin (2 * m)), pairRep m a ≠ pairRep m b → F a b i j = 0 := by
+                  intro a b hab
+                  rw [hF_eval]
+                  have h1 : ¬ (a = i ∧ b = j) := by
+                    intro h; apply hab; rw [h.1, h.2]; exact hsame
+                  have h2 : ¬ (a = j ∧ b = i) := by
+                    intro h; apply hab; rw [h.1, h.2]; exact hsame.symm
+                  simp [h1, h2]
+                have hr1 : pairRep m (⟨l, by omega⟩ : Fin (2 * m)) = l := by
+                  dsimp [pairRep]; simp [hl]
+                have hr2 : pairRep m (⟨k, by omega⟩ : Fin (2 * m)) = k := by
+                  dsimp [pairRep]; simp [hk]
+                unfold matAdd matSmul
+                rw [hno _ _ (by rw [hr1, hr2]; exact hlk),
+                    hno _ _ (by rw [hrc, hrc, hr1, hr2]; exact hlk),
+                    hno _ _ (by rw [hr1, hrc, hr2]; exact hlk),
+                    hno _ _ (by rw [hrc, hr1, hr2]; exact hlk)]
+                simp
+              · simp [hk]
+            · simp [hl]
+      have hanti_single : sumNat m (fun u =>
+          if hu : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) * K ⟨u, by omega⟩ i j else 0) =
+          X i j := by
+        rw [sumNat_single m pi _ hpi_lt]
+        · rw [dite_eq_left hpi_lt]
+          let xp : Fin (2 * m) := ⟨pi, by omega⟩
+          change X xp (comp xp) * K xp i j = X i j
+          unfold K
+          rw [hF_eval]
+          rcases hpair_eq i with hi | hi
+          · have hix : i = xp := hi
+            have hjx : j = comp xp := by rw [hj_ci, hix]
+            rw [hix, hjx]
+            simp
+          · have hix : i = comp xp := hi
+            have hjx : j = xp := by rw [hj_ci, hix, comp_comp]
+            rw [hix, hjx]
+            have hne : xp ≠ comp xp := (comp_ne_self (by omega) xp).symm
+            have hsk : X (comp xp) xp = - X xp (comp xp) := hSkew xp (comp xp)
+            simp [hne, hne.symm, hsk, Int.mul_neg, Int.mul_one]
+        · intro u hu hupi
+          rw [dite_eq_left hu]
+          unfold K
+          rw [hF_eval]
+          have h1 : ¬ ((⟨u, by omega⟩ : Fin (2 * m)) = i ∧ comp ⟨u, by omega⟩ = j) := by
+            intro h
+            apply hupi
+            have := congrArg (pairRep m) h.1
+            simpa [pairRep, hu] using this
+          have h2 : ¬ ((⟨u, by omega⟩ : Fin (2 * m)) = j ∧ comp ⟨u, by omega⟩ = i) := by
+            intro h
+            apply hupi
+            have := congrArg (pairRep m) h.1
+            simp [pairRep, hu] at this
+            exact this.trans hsame.symm
+          simp [h1, h2]
+      rw [hoff0, Int.zero_add, hanti_single]
