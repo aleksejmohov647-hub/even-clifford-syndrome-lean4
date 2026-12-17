@@ -1502,5 +1502,147 @@ theorem witnessMatrix_canonicalize (m : Nat) (b : BitSyndrome m) :
         rw [ite_eq_left hpos]
     else
       simp only [hi, hj, dite_false]
+/-- Конструктивный поиск пары `(u, v)` с `u.val < v.val < r` и `f u v ≠ g u v`
+    при фиксированном `v.val = n`. -/
+private theorem fin_pair_row_eq_or_exists_ne (m n r : Nat) (hn : n < m) (hr : r ≤ n)
+    (f g : Fin m → Fin m → Bool) :
+    (∀ i (hi : i < r), f ⟨i, by omega⟩ ⟨n, hn⟩ = g ⟨i, by omega⟩ ⟨n, hn⟩) ∨
+    (∃ u v : Fin m, u.val < v.val ∧ f u v ≠ g u v) := by
+  induction r with
+  | zero =>
+    left
+    intro i hi
+    omega
+  | succ k ih =>
+    rcases ih (by omega) with hall | hex
+    · have hk : k < m := by omega
+      cases h1 : f ⟨k, hk⟩ ⟨n, hn⟩ <;> cases h2 : g ⟨k, hk⟩ ⟨n, hn⟩
+      · left
+        intro i hi
+        if hik : i = k then
+          subst hik
+          exact h1.trans h2.symm
+        else
+          exact hall i (by omega)
+      · exact Or.inr ⟨⟨k, hk⟩, ⟨n, hn⟩, by omega, by rw [h1, h2]; decide⟩
+      · exact Or.inr ⟨⟨k, hk⟩, ⟨n, hn⟩, by omega, by rw [h1, h2]; decide⟩
+      · left
+        intro i hi
+        if hik : i = k then
+          subst hik
+          exact h1.trans h2.symm
+        else
+          exact hall i (by omega)
+    · exact Or.inr hex
+
+/-- Конструктивная дихотомия для строго верхнего треугольника `u.val < v.val < r`. -/
+private theorem fin_pair_bool_all_eq_or_exists_ne (m r : Nat) (hr : r ≤ m)
+    (f g : Fin m → Fin m → Bool) :
+    (∀ i j (hi : i < r) (hj : j < r), i < j →
+      f ⟨i, by omega⟩ ⟨j, by omega⟩ = g ⟨i, by omega⟩ ⟨j, by omega⟩) ∨
+    (∃ u v : Fin m, u.val < v.val ∧ f u v ≠ g u v) := by
+  induction r with
+  | zero =>
+    left
+    intro i j hi hj hij
+    omega
+  | succ n ih =>
+    rcases ih (by omega) with hall | hex
+    · have hn : n < m := by omega
+      rcases fin_pair_row_eq_or_exists_ne m n n hn (Nat.le_refl n) f g with hrow | hhex
+      · left
+        intro i j hi hj hij
+        if hjn : j = n then
+          subst hjn
+          exact hrow i hij
+        else
+          exact hall i j (by omega) (by omega) hij
+      · exact Or.inr hhex
+    · exact Or.inr hex
+
+/-- Конструктивная разрешимость предиката `CanonicalDiff m b₁ b₂` без `Classical.choice`. -/
+theorem canonicalDiff_or_not (m : Nat) (b₁ b₂ : BitSyndrome m) :
+    CanonicalDiff m b₁ b₂ ∨ ¬ CanonicalDiff m b₁ b₂ := by
+  rcases fin_pair_bool_all_eq_or_exists_ne m m (Nat.le_refl m) b₁.pairUpper b₂.pairUpper with
+    hUeq | hUne
+  · rcases fin_pair_bool_all_eq_or_exists_ne m m (Nat.le_refl m) b₁.pairCross b₂.pairCross with
+      hCeq | hCne
+    · rcases fin_bool_all_eq_or_exists_ne m m (Nat.le_refl m) b₁.antiBit b₂.antiBit with
+        hAeq | hAne
+      · have hnot_of_tau : (0 < m → b₁.tauBit = b₂.tauBit) → ¬ CanonicalDiff m b₁ b₂ := by
+          intro htau hdiff
+          rcases hdiff with ⟨u, v, huv, hne⟩ | ⟨u, v, huv, hne⟩ | ⟨u, hne⟩ | ⟨hm', hne⟩
+          · exact hne (hUeq u.val v.val u.isLt v.isLt huv)
+          · exact hne (hCeq u.val v.val u.isLt v.isLt huv)
+          · exact hne (hAeq u.val u.isLt)
+          · exact hne (htau hm')
+        if hm : 0 < m then
+          cases h1 : b₁.tauBit <;> cases h2 : b₂.tauBit
+          · exact Or.inr (hnot_of_tau (fun _ => h1.trans h2.symm))
+          · exact Or.inl (Or.inr (Or.inr (Or.inr ⟨hm, by rw [h1, h2]; decide⟩)))
+          · exact Or.inl (Or.inr (Or.inr (Or.inr ⟨hm, by rw [h1, h2]; decide⟩)))
+          · exact Or.inr (hnot_of_tau (fun _ => h1.trans h2.symm))
+        else
+          exact Or.inr (hnot_of_tau (fun hm' => False.elim (hm hm')))
+      · exact Or.inl (Or.inr (Or.inr (Or.inl hAne)))
+    · exact Or.inl (Or.inr (Or.inl hCne))
+  · exact Or.inl (Or.inl hUne)
+
+/-- Если нормализованные синдромы не совпадают, то исходные синдромы
+    различаются хотя бы на одном каноническом бите (конструктивно). -/
+theorem canonicalDiff_of_canonicalize_ne {m : Nat} {b₁ b₂ : BitSyndrome m}
+    (hne : canonicalizeSyndrome m b₁ ≠ canonicalizeSyndrome m b₂) :
+    CanonicalDiff m b₁ b₂ := by
+  rcases canonicalDiff_or_not m (canonicalizeSyndrome m b₁) (canonicalizeSyndrome m b₂) with
+    hcan | hnot
+  · exact canonicalDiff_of_canonicalize_diff hcan
+  · exact absurd
+      (eq_of_not_canonicalDiff
+        (isCanonical_canonicalizeSyndrome m b₁)
+        (isCanonical_canonicalizeSyndrome m b₂)
+        hnot)
+      hne
+
+/-- Итоговое разделение смежных классов: различные нормализованные синдромы
+    дают матрицы `witnessMatrix m b₁` и `witnessMatrix m b₂`, различимые
+    по инвариантам факторпространства. -/
+theorem witnessMatrix_invariants_ne_of_canonicalize_ne {m : Nat} {b₁ b₂ : BitSyndrome m}
+    (hne : canonicalizeSyndrome m b₁ ≠ canonicalizeSyndrome m b₂) :
+    InvariantDiff m (witnessMatrix m b₁) (witnessMatrix m b₂) :=
+  witnessMatrix_invariants_ne_of_canonical_ne m b₁ b₂
+    (canonicalDiff_of_canonicalize_ne hne)
+
+/-- Конструктивная контрапозиция: отсутствие различий по инвариантам
+    факторпространства влечёт совпадение нормализованных синдромов. -/
+theorem canonicalizeSyndrome_eq_of_not_invariantDiff {m : Nat} {b₁ b₂ : BitSyndrome m}
+    (hnot : ¬ InvariantDiff m (witnessMatrix m b₁) (witnessMatrix m b₂)) :
+    canonicalizeSyndrome m b₁ = canonicalizeSyndrome m b₂ := by
+  rcases canonicalDiff_or_not m (canonicalizeSyndrome m b₁) (canonicalizeSyndrome m b₂) with
+    hcan | hnocan
+  · exact absurd
+      (witnessMatrix_invariants_ne_of_canonical_ne m b₁ b₂
+        (canonicalDiff_of_canonicalize_diff hcan))
+      hnot
+  · exact eq_of_not_canonicalDiff
+      (isCanonical_canonicalizeSyndrome m b₁)
+      (isCanonical_canonicalizeSyndrome m b₂)
+      hnocan
+
+/-- Инъективность `witnessMatrix` с точностью до нормализации синдрома. -/
+theorem canonicalizeSyndrome_eq_of_witnessMatrix_eq {m : Nat} {b₁ b₂ : BitSyndrome m}
+    (heq : witnessMatrix m b₁ = witnessMatrix m b₂) :
+    canonicalizeSyndrome m b₁ = canonicalizeSyndrome m b₂ := by
+  apply canonicalizeSyndrome_eq_of_not_invariantDiff
+  intro hdiff
+  rcases hdiff with ⟨u, v, _, hne⟩ | ⟨u, v, _, hne⟩ | ⟨u, hne⟩ | hne
+  · rw [heq] at hne
+    exact hne rfl
+  · rw [heq] at hne
+    exact hne rfl
+  · rw [heq] at hne
+    exact hne rfl
+  · rw [heq] at hne
+    exact hne rfl
 
 end EvenClifford05ExactQuotient
+
