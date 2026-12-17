@@ -320,3 +320,33 @@ theorem antidiagSum_apply (m : Nat) (c : Nat → Int) (r : Nat) (hr : r ≤ m)
     simp only [sumNat]
     rw [dite_eq_left hkm]
 
+/-- Для `u < v < m` внедиагональный блок лежит в `InGeneratedLattice m`,
+    если обе пары коэффициентов имеют одинаковую чётность. -/
+theorem offdiagBlock_in_generated (m : Nat) (X : Mat (2 * m))
+    (u v : Nat) (huv : u < v) (hvm : v < m)
+    (hSame : (X ⟨u, by omega⟩ ⟨v, by omega⟩ -
+              X (comp ⟨u, by omega⟩) (comp ⟨v, by omega⟩)) % 2 = 0)
+    (hCross : (X ⟨u, by omega⟩ (comp ⟨v, by omega⟩) -
+               X (comp ⟨u, by omega⟩) ⟨v, by omega⟩) % 2 = 0) :
+    InGeneratedLattice m (offdiagBlock m X u v) := by
+  have hum : u < m := by omega
+  let xu : Fin (2 * m) := ⟨u, by omega⟩
+  let xv : Fin (2 * m) := ⟨v, by omega⟩
+  have h1 : xv ≠ comp xu := by
+    intro h
+    have hv := congrArg Fin.val h
+    have hc : (comp xu).val = 2 * m - 1 - u := by simp [xu, comp]
+    dsimp only [xv] at hv
+    omega
+  have h2 : comp xv ≠ comp xu := fun h => by
+    have hv := congrArg Fin.val (comp_inj h)
+    dsimp only [xu, xv] at hv
+    omega
+  have p1 := offdiag_pair_in_generated m xu xv h1
+    (X xu xv) (X (comp xu) (comp xv)) hSame
+  have p2 := offdiag_pair_in_generated m xu (comp xv) h2
+    (X xu (comp xv)) (X (comp xu) xv) hCross
+  rw [comp_comp xv] at p2
+  rw [offdiagBlock, dite_eq_left hum, dite_eq_left hvm]
+  dsimp only
+  exact InGeneratedLattice.add p1 p2
