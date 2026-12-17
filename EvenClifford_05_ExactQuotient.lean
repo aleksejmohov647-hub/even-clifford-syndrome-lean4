@@ -1093,36 +1093,38 @@ theorem isSkew_witnessMatrix (m : Nat) (b : BitSyndrome m) :
     by_cases h1 : i.val < j.val
     · have h2 : ¬ j.val < i.val := by omega
       simp only [h1, h2, ite_true, ite_false]
-      omega
+      try omega
     · by_cases h2 : j.val < i.val
       · simp only [h1, h2, ite_true, ite_false]
-        omega
+        try omega
       · simp only [h1, h2, ite_false]
+        rfl
   · simp only [witnessMatrix, hi, hj, dite_true, dite_false]
     by_cases h1 : i.val < 2 * m - 1 - j.val
     · have h2 : ¬ 2 * m - 1 - j.val < i.val := by omega
       simp only [h1, h2, ite_true, ite_false]
-      omega
+      try omega
     · by_cases h2 : 2 * m - 1 - j.val < i.val
       · simp only [h1, h2, ite_true, ite_false]
-        omega
+        try omega
       · have heq : 2 * m - 1 - j.val = i.val := by omega
         simp only [h1, h2, ite_false]
         simp only [heq]
-        omega
+        try omega
   · simp only [witnessMatrix, hi, hj, dite_true, dite_false]
     by_cases h1 : j.val < 2 * m - 1 - i.val
     · have h2 : ¬ 2 * m - 1 - i.val < j.val := by omega
       simp only [h1, h2, ite_true, ite_false]
-      omega
+      try omega
     · by_cases h2 : 2 * m - 1 - i.val < j.val
       · simp only [h1, h2, ite_true, ite_false]
-        omega
+        try omega
       · have heq : 2 * m - 1 - i.val = j.val := by omega
         simp only [h1, h2, ite_false]
         simp only [heq]
-        omega
+        try omega
   · simp only [witnessMatrix, hi, hj, dite_false]
+    rfl
 
 /-- Вспомогательное равенство для антидиагональных элементов матрицы `witnessMatrix m b`
     при `u : Fin m` (верхняя половина антидиагонали, по которой суммирует `tauM m`). -/
