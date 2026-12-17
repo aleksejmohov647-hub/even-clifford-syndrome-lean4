@@ -936,4 +936,28 @@ theorem syndromeOf_zero_iff_inGenerated (m : Nat) (hm : 2 ≤ m) (X : Mat (2 * m
     rcases latticeInv_coords m X hInv with ⟨_, hPair, hAntiEven, hTau4⟩
     exact ⟨hPair, hAntiEven, hTau4⟩
 
-end EvenClifford05ExactQuotient
+/-- Поэлементная разность целочисленных матриц размера `n × n`. -/
+def matSub {n : Nat} (X Y : Mat n) : Mat n :=
+  fun i j => X i j - Y i j
+
+/-- Разность двух кососимметрических матриц кососимметрична. -/
+theorem isSkew_matSub {n : Nat} (X Y : Mat n) (hX : IsSkew X) (hY : IsSkew Y) :
+    IsSkew (matSub X Y) := by
+  intro i j
+  dsimp only [matSub]
+  have hx := hX i j
+  have hy := hY i j
+  omega
+
+/-- Поэлементная линейность суммы `sumNat`. -/
+private theorem sumNat_sub (r : Nat) (f g : Nat → Int) :
+    sumNat r (fun u => f u - g u) = sumNat r f - sumNat r g := by
+  induction r with
+  | zero =>
+    unfold sumNat
+    omega
+  | succ n ih =>
+    simp only [sumNat]
+    rw [ih]
+    omega
+
