@@ -1720,8 +1720,7 @@ theorem boolToInt_isOddInt (z : Int) : boolToInt (isOddInt z) = z % 2 := by
 def antiParitySum (m : Nat) (X : Mat (2 * m)) : Int :=
   sumNat m (fun k =>
     if hk : k < m then
-      let xk : Fin (2 * m) := ⟨k, by omega⟩
-      X xk (comp xk) % 2
+      X ⟨k, by omega⟩ ⟨2 * m - 1 - k, by omega⟩ % 2
     else 0)
 
 /-- Разность `tauM m X - antiParitySum m X` всегда чётна, поэтому её остаток
@@ -1740,8 +1739,7 @@ theorem tauM_sub_antiParitySum_mod4 (m : Nat) (X : Mat (2 * m)) :
           if hu : u < 2 * m then X ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0) -
          sumNat r (fun k =>
           if hk : k < m then
-            let xk : Fin (2 * m) := ⟨k, by omega⟩
-            X xk (comp xk) % 2
+            X ⟨k, by omega⟩ ⟨2 * m - 1 - k, by omega⟩ % 2
           else 0)) % 2 = 0 := by
       intro r hr
       induction r with
@@ -1750,6 +1748,7 @@ theorem tauM_sub_antiParitySum_mod4 (m : Nat) (X : Mat (2 * m)) :
         have hn : n < m := by omega
         have hn2 : n < 2 * m := by omega
         simp only [sumNat, hn, hn2, dite_true]
+        have hdiv := Int.ediv_add_emod (X ⟨n, hn2⟩ ⟨2 * m - 1 - n, by omega⟩) 2
         have hprev := ih (by omega)
         omega
     exact hstep m (Nat.le_refl m)
@@ -1781,8 +1780,7 @@ def decodeBitSyndrome (m : Nat) (X : Mat (2 * m)) : BitSyndrome m where
       isOddInt (X xu (comp xv) - X (comp xu) xv)
     else false
   antiBit u :=
-    let xu : Fin (2 * m) := ⟨u.val, by omega⟩
-    isOddInt (X xu (comp xu))
+    isOddInt (X ⟨u.val, by omega⟩ ⟨2 * m - 1 - u.val, by omega⟩)
   tauBit :=
     if 0 < m then (tauM m X - antiParitySum m X) % 4 == 2 else false
 
@@ -1796,8 +1794,7 @@ theorem sum_antiBit_decode_eq_antiParitySum (m : Nat) (X : Mat (2 * m)) :
         if hk : k < m then boolToInt ((decodeBitSyndrome m X).antiBit ⟨k, hk⟩) else 0) =
       sumNat r (fun k =>
         if hk : k < m then
-          let xk : Fin (2 * m) := ⟨k, by omega⟩
-          X xk (comp xk) % 2
+          X ⟨k, by omega⟩ ⟨2 * m - 1 - k, by omega⟩ % 2
         else 0) := by
     intro r hr
     induction r with
@@ -1806,7 +1803,7 @@ theorem sum_antiBit_decode_eq_antiParitySum (m : Nat) (X : Mat (2 * m)) :
       have hn : n < m := by omega
       simp only [sumNat, hn, dite_true]
       rw [ih (by omega)]
-      exact congrArg (_ + ·) (boolToInt_isOddInt _)
+      exact congrArg (fun t : Int => _ + t) (boolToInt_isOddInt _)
   exact hstep m (Nat.le_refl m)
 
 theorem decodeBitSyndrome_isCanonical (m : Nat) (X : Mat (2 * m)) :
