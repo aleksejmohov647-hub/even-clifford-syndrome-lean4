@@ -1,0 +1,69 @@
+name: Build & Check Zero-Sorry
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  verify-lean:
+    name: Verify Lean 4 Certificates
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Lean 4
+        run: |
+          gh release download -R leanprover/lean4 -p "*linux.tar.zst" -O lean.tar.zst
+          tar -xf lean.tar.zst
+          mv lean-*-linux "$HOME/lean4"
+          echo "$HOME/lean4/bin" >> $GITHUB_PATH
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Find and verify Lean 4 files
+        run: |
+          set -euo pipefail
+          FILES=$(find . -maxdepth 1 -name "*.lean" | sed 's|^\./||' | sort)
+          if [ -z "$FILES" ]; then
+            echo "Error: No .lean files found!"
+            exit 1
+          fi
+
+          if grep -rnE "^[[:space:]]*(axiom\b|.*:=\s*sorry\b|\bsorry\b|\badmit\b)" $FILES; then
+            echo "Error: 'sorry', 'admit', or custom 'axiom' found!"
+            exit 1
+          fi
+
+          mkdir -p build
+
+          build_module() {
+            local mod="$1"
+            local src="${mod}.lean"
+            local out="build/${mod}.olean"
+
+            [ -f "$src" ] || return 0
+            [ -f "$out" ] && return 0
+
+            for dep in $(grep -E '^[[:space:]]*import[[:space:]]+' "$src" | awk '{print $2}' || true); do
+              build_module "$dep"
+            done
+
+            echo "Verifying $src..."
+            LEAN_PATH=build lean -o "$out" "$src"
+          }
+
+          echo "### Verified Lean 4 Files" >> $GITHUB_STEP_SUMMARY
+          COUNT=0
+
+          for file in $FILES; do
+            build_module "${file%.lean}"
+            echo "- \`$file\`" >> $GITHUB_STEP_SUMMARY
+            COUNT=$((COUNT + 1))
+          done
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Total verified:** $COUNT file(s) with zero \`sorry\`, \`admit\`, or custom \`axiom\`." >> $GITHUB_STEP_SUMMARY
