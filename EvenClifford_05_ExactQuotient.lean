@@ -63,6 +63,7 @@ theorem matZero_in_generated (m : Nat) (hm : 2 ≤ m) :
     exact (Int.zero_mul _).symm
   rw [h0]
   exact InGeneratedLattice.smul 0 (four_Kx_in_generated_lattice m hm ⟨0, by omega⟩)
+
 /-- Достаточность на произвольном внедиагональном двумерном блоке `(x, y)`
     (`y ≠ comp x`; при `x = y` обе матрицы `F` нулевые и утверждение тривиально):
     если `(a - b) % 2 = 0`, то `a * F x y + b * F (comp x) (comp y)` принадлежит
@@ -85,7 +86,7 @@ theorem offdiag_pair_in_generated (m : Nat) (x y : Fin (2 * m))
       matAdd (matSmul a (F x y)) (matSmul b (F (comp x) (comp y))) := by
     funext i j
     have hH : H 1 x y i j = F x y i j + F (comp x) (comp y) i j := by
-      unfold H
+      unfold H matAdd matSmul
       rw [Int.one_mul (F (comp x) (comp y) i j)]
     unfold matAdd matSmul
     rw [hH, hq,
@@ -116,7 +117,7 @@ theorem two_K_sub_two_K_in_generated (m : Nat)
     funext i j
     rw [bracket_H_opp (by omega : (2 * m) % 2 = 0) 1 (-1) x y hxy hxyc i j]
     unfold matAdd matSub matSmul
-    have hpos : (1 : Int) - (-1) = 2 := by omega
+    have hpos : (1 : Int) - 1 * (-1) = 2 := by omega
     have hneg : (-1 : Int) - 1 = -2 := by omega
     rw [hpos, hneg, Int.neg_mul]
     omega
