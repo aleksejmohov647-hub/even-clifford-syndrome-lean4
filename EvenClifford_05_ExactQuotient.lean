@@ -1281,5 +1281,136 @@ theorem witnessMatrix_coset_ne_of_bit_ne (m : Nat) (b₁ b₂ : BitSyndrome m)
     have hbt := boolToInt_ne_of_ne hT
     omega
 
+/-- Каноничность синдрома: неиспользуемые значения вне области `u.val < v.val`
+    (и поле `tauBit` при `m = 0`) зафиксированы значением `false`. -/
+def IsCanonicalSyndrome (m : Nat) (b : BitSyndrome m) : Prop :=
+  (∀ u v : Fin m, ¬ u.val < v.val → b.pairUpper u v = false) ∧
+  (∀ u v : Fin m, ¬ u.val < v.val → b.pairCross u v = false) ∧
+  (m = 0 → b.tauBit = false)
+
+/-- Различие двух синдромов хотя бы на одном каноническом бите. -/
+def CanonicalDiff (m : Nat) (b₁ b₂ : BitSyndrome m) : Prop :=
+  (∃ u v : Fin m, u.val < v.val ∧ b₁.pairUpper u v ≠ b₂.pairUpper u v) ∨
+  (∃ u v : Fin m, u.val < v.val ∧ b₁.pairCross u v ≠ b₂.pairCross u v) ∨
+  (∃ u : Fin m, b₁.antiBit u ≠ b₂.antiBit u) ∨
+  (0 < m ∧ b₁.tauBit ≠ b₂.tauBit)
+
+/-- Различие образов двух матриц хотя бы по одному инварианту факторпространства. -/
+def InvariantDiff (m : Nat) (X Y : Mat (2 * m)) : Prop :=
+  (∃ u v : Fin m, u.val < v.val ∧
+    X ⟨u.val, by omega⟩ ⟨v.val, by omega⟩ -
+      X ⟨2 * m - 1 - u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩ ≠
+    Y ⟨u.val, by omega⟩ ⟨v.val, by omega⟩ -
+      Y ⟨2 * m - 1 - u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩) ∨
+  (∃ u v : Fin m, u.val < v.val ∧
+    X ⟨u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩ +
+      X ⟨2 * m - 1 - u.val, by omega⟩ ⟨v.val, by omega⟩ ≠
+    Y ⟨u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩ +
+      Y ⟨2 * m - 1 - u.val, by omega⟩ ⟨v.val, by omega⟩) ∨
+  (∃ u : Fin m,
+    X ⟨u.val, by omega⟩ ⟨2 * m - 1 - u.val, by omega⟩ % 2 ≠
+    Y ⟨u.val, by omega⟩ ⟨2 * m - 1 - u.val, by omega⟩ % 2) ∨
+  (tauM m X ≠ tauM m Y)
+
+/-- Конструктивная дихотомия для конечного семейства значений в `Bool`:
+    либо все значения на `{0, ..., r - 1}` совпадают, либо найден свидетель различия. -/
+private theorem fin_bool_all_eq_or_exists_ne (m r : Nat) (hr : r ≤ m)
+    (f g : Fin m → Bool) :
+    (∀ k (hk : k < r), f ⟨k, by omega⟩ = g ⟨k, by omega⟩) ∨
+    (∃ u : Fin m, f u ≠ g u) := by
+  induction r with
+  | zero =>
+    left
+    intro k hk
+    omega
+  | succ n ih =>
+    rcases ih (by omega) with hall | hex
+    · have hn : n < m := by omega
+      cases hfn : f ⟨n, hn⟩ <;> cases hgn : g ⟨n, hn⟩
+      · left
+        intro k hk
+        if hkn : k = n then
+          subst hkn
+          exact hfn.trans hgn.symm
+        else
+          exact hall k (by omega)
+      · exact Or.inr ⟨⟨n, hn⟩, by rw [hfn, hgn]; decide⟩
+      · exact Or.inr ⟨⟨n, hn⟩, by rw [hfn, hgn]; decide⟩
+      · left
+        intro k hk
+        if hkn : k = n then
+          subst hkn
+          exact hfn.trans hgn.symm
+        else
+          exact hall k (by omega)
+    · exact Or.inr hex
+
+/-- Для двух канонических синдромов отсутствие канонического различия влечёт равенство. -/
+theorem eq_of_not_canonicalDiff {m : Nat} {b₁ b₂ : BitSyndrome m}
+    (hc₁ : IsCanonicalSyndrome m b₁) (hc₂ : IsCanonicalSyndrome m b₂)
+    (hnot : ¬ CanonicalDiff m b₁ b₂) :
+    b₁ = b₂ := by
+  cases b₁
+  cases b₂
+  dsimp only [IsCanonicalSyndrome, CanonicalDiff] at hc₁ hc₂ hnot
+  congr 1
+  · funext u v
+    if huv : u.val < v.val then
+      cases h1 : ‹_› u v <;> cases h2 : ‹_› u v
+      · rfl
+      · exact absurd (Or.inl ⟨u, v, huv, by rw [h1, h2]; decide⟩) hnot
+      · exact absurd (Or.inl ⟨u, v, huv, by rw [h1, h2]; decide⟩) hnot
+      · rfl
+    else
+      exact (hc₁.1 u v huv).trans (hc₂.1 u v huv).symm
+  · funext u v
+    if huv : u.val < v.val then
+      cases h1 : ‹_› u v <;> cases h2 : ‹_› u v
+      · rfl
+      · exact absurd (Or.inr (Or.inl ⟨u, v, huv, by rw [h1, h2]; decide⟩)) hnot
+      · exact absurd (Or.inr (Or.inl ⟨u, v, huv, by rw [h1, h2]; decide⟩)) hnot
+      · rfl
+    else
+      exact (hc₁.2.1 u v huv).trans (hc₂.2.1 u v huv).symm
+  · funext u
+    cases h1 : ‹_› u <;> cases h2 : ‹_› u
+    · rfl
+    · exact absurd (Or.inr (Or.inr (Or.inl ⟨u, by rw [h1, h2]; decide⟩))) hnot
+    · exact absurd (Or.inr (Or.inr (Or.inl ⟨u, by rw [h1, h2]; decide⟩))) hnot
+    · rfl
+  · if hm : 0 < m then
+      cases h1 : ‹Bool› <;> cases h2 : ‹Bool›
+      · rfl
+      · exact absurd (Or.inr (Or.inr (Or.inr ⟨hm, by rw [h1, h2]; decide⟩))) hnot
+      · exact absurd (Or.inr (Or.inr (Or.inr ⟨hm, by rw [h1, h2]; decide⟩))) hnot
+      · rfl
+    else
+      have hm0 : m = 0 := by omega
+      exact (hc₁.2.2 hm0).trans (hc₂.2.2 hm0).symm
+
+/-- Усиление `CanonicalDiff` до дизъюнкции `hdiff` из `witnessMatrix_coset_ne_of_bit_ne`
+    без использования `Classical.choice`. -/
+theorem hdiff_of_canonical_ne (m : Nat) (b₁ b₂ : BitSyndrome m)
+    (hcan : CanonicalDiff m b₁ b₂) :
+    (∃ u v : Fin m, u.val < v.val ∧ b₁.pairUpper u v ≠ b₂.pairUpper u v) ∨
+    (∃ u v : Fin m, u.val < v.val ∧ b₁.pairCross u v ≠ b₂.pairCross u v) ∨
+    (∃ u : Fin m, b₁.antiBit u ≠ b₂.antiBit u) ∨
+    ((∀ u : Fin m, b₁.antiBit u = b₂.antiBit u) ∧ 0 < m ∧ b₁.tauBit ≠ b₂.tauBit) := by
+  rcases hcan with hU | hC | hA | ⟨hm, hT⟩
+  · exact Or.inl hU
+  · exact Or.inr (Or.inl hC)
+  · exact Or.inr (Or.inr (Or.inl hA))
+  · rcases fin_bool_all_eq_or_exists_ne m m (Nat.le_refl m) b₁.antiBit b₂.antiBit with hall | hex
+    · exact Or.inr (Or.inr (Or.inr ⟨fun u => hall u.val u.isLt, hm, hT⟩))
+    · exact Or.inr (Or.inr (Or.inl hex))
+
+/-- Прямое следствие: различие на любом каноническом бите разделяет
+    образы `witnessMatrix m b₁` и `witnessMatrix m b₂` по инвариантам факторпространства. -/
+theorem witnessMatrix_invariants_ne_of_canonical_ne (m : Nat) (b₁ b₂ : BitSyndrome m)
+    (hcan : CanonicalDiff m b₁ b₂) :
+    InvariantDiff m (witnessMatrix m b₁) (witnessMatrix m b₂) :=
+  witnessMatrix_coset_ne_of_bit_ne m b₁ b₂ (hdiff_of_canonical_ne m b₁ b₂ hcan)
+
 end EvenClifford05ExactQuotient
+
 
