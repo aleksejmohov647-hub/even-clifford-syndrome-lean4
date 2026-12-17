@@ -1871,7 +1871,7 @@ theorem decodeBitSyndrome_matches_syndromeOf (m : Nat) (X : Mat (2 * m)) :
     exact boolToInt_isOddInt _
   · intro u v huv
     dsimp only [decodeBitSyndrome, syndromeOf]
-    rw [ite_eq_left huv]
+    rw [ite_eq_left huv, comp_comp]
     exact boolToInt_isOddInt _
   · intro u
     dsimp only [decodeBitSyndrome, syndromeOf]
@@ -1881,4 +1881,5 @@ theorem decodeBitSyndrome_matches_syndromeOf (m : Nat) (X : Mat (2 * m)) :
     exact boolToInt_isOddInt _
 
 end EvenClifford05ExactQuotient
+
 
