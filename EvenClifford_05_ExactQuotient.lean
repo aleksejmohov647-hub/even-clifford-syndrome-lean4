@@ -2299,4 +2299,45 @@ theorem cl40_slot_decomp :
     7 * (7 - 1) / 2 + 7 * (7 - 1) / 2 + 7 + 1 = 50 := by
   decide
 
-end AuditModule2
+section AuditModule3
+
+/-- Для произвольных (не обязательно канонических) синдромов `b₁, b₂ : BitSyndrome m`
+    при `2 ≤ m` принадлежность разности `repMatrix m b₁ - repMatrix m b₂`
+    порождённой решётке `InGeneratedLattice m` равносильна совпадению их
+    нормализованных форм `canonicalizeSyndrome m b₁ = canonicalizeSyndrome m b₂`. -/
+theorem repMatrix_coset_iff_canonicalize_eq (m : Nat) (hm : 2 ≤ m)
+    (b₁ b₂ : BitSyndrome m) :
+    InGeneratedLattice m
+      (EvenClifford05ExactQuotient.matSub (repMatrix m b₁) (repMatrix m b₂)) ↔
+    canonicalizeSyndrome m b₁ = canonicalizeSyndrome m b₂ := by
+  rw [← decodeBitSyndrome_eq_iff_coset m hm
+        (repMatrix m b₁) (repMatrix m b₂)
+        (isSkew_repMatrix m b₁) (isSkew_repMatrix m b₂),
+      decodeBitSyndrome_repMatrix m b₁,
+      decodeBitSyndrome_repMatrix m b₂]
+
+/-- Равенство смежных классов `repMatrix m b₁` и `repMatrix m b₂`
+    на канонических синдромах при `2 ≤ m` равносильно равенству `b₁ = b₂`. -/
+theorem repMatrix_coset_iff_eq_of_isCanonical (m : Nat) (hm : 2 ≤ m)
+    {b₁ b₂ : BitSyndrome m}
+    (hc₁ : IsCanonicalSyndrome m b₁)
+    (hc₂ : IsCanonicalSyndrome m b₂) :
+    InGeneratedLattice m
+      (EvenClifford05ExactQuotient.matSub (repMatrix m b₁) (repMatrix m b₂)) ↔
+    b₁ = b₂ := by
+  constructor
+  · exact repMatrix_coset_unique m hm
+      (canonicalizeSyndrome_eq_self hc₁)
+      (canonicalizeSyndrome_eq_self hc₂)
+  · intro heq
+    subst heq
+    have hz :
+        EvenClifford05ExactQuotient.matSub (repMatrix m b₁) (repMatrix m b₁) =
+          (fun _ _ => 0) := by
+      funext i j
+      exact Int.sub_self (repMatrix m b₁ i j)
+    rw [hz]
+    exact matZero_in_generated m hm
+
+end AuditModule3
+
