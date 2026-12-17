@@ -1390,4 +1390,121 @@ theorem eq_of_not_canonicalDiff {m : Nat} {b₁ b₂ : BitSyndrome m}
           have hm0 : m = 0 := by omega
           exact (hc₁.2.2 hm0).trans (hc₂.2.2 hm0).symm
 
+/-- Нормализация синдрома: обнуляет неиспользуемые значения `pairUpper` и `pairCross`
+    вне области `u.val < v.val`, а также поле `tauBit` при `m = 0`. -/
+def canonicalizeSyndrome (m : Nat) (b : BitSyndrome m) : BitSyndrome m where
+  pairUpper u v := if u.val < v.val then b.pairUpper u v else false
+  pairCross u v := if u.val < v.val then b.pairCross u v else false
+  antiBit := b.antiBit
+  tauBit := if 0 < m then b.tauBit else false
+
+/-- Нормализованный синдром всегда удовлетворяет `IsCanonicalSyndrome`. -/
+theorem isCanonical_canonicalizeSyndrome (m : Nat) (b : BitSyndrome m) :
+    IsCanonicalSyndrome m (canonicalizeSyndrome m b) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro u v hnot
+    simp only [canonicalizeSyndrome, hnot, ite_false]
+  · intro u v hnot
+    simp only [canonicalizeSyndrome, hnot, ite_false]
+  · intro hm0
+    have hnot : ¬ 0 < m := by omega
+    simp only [canonicalizeSyndrome, hnot, ite_false]
+
+/-- На канонических синдромах нормализация действует как тождественное отображение. -/
+theorem canonicalizeSyndrome_eq_self {m : Nat} {b : BitSyndrome m}
+    (hc : IsCanonicalSyndrome m b) :
+    canonicalizeSyndrome m b = b := by
+  cases b with
+  | mk u c a t =>
+    dsimp only [IsCanonicalSyndrome] at hc
+    dsimp only [canonicalizeSyndrome]
+    have hu : (fun i j : Fin m => if i.val < j.val then u i j else false) = u := by
+      funext i j
+      if hij : i.val < j.val then
+        rw [if_pos hij]
+      else
+        rw [if_neg hij]
+        exact (hc.1 i j hij).symm
+    have hcr : (fun i j : Fin m => if i.val < j.val then c i j else false) = c := by
+      funext i j
+      if hij : i.val < j.val then
+        rw [if_pos hij]
+      else
+        rw [if_neg hij]
+        exact (hc.2.1 i j hij).symm
+    have ht : (if 0 < m then t else false) = t := by
+      if hm : 0 < m then
+        rw [if_pos hm]
+      else
+        have hm0 : m = 0 := by omega
+        rw [if_neg hm]
+        exact (hc.2.2 hm0).symm
+    rw [hu, hcr, ht]
+
+/-- Идемпотентность нормализации синдрома. -/
+theorem canonicalizeSyndrome_idem (m : Nat) (b : BitSyndrome m) :
+    canonicalizeSyndrome m (canonicalizeSyndrome m b) = canonicalizeSyndrome m b :=
+  canonicalizeSyndrome_eq_self (isCanonical_canonicalizeSyndrome m b)
+
+/-- Нормализация сохраняет канонические различия между синдромами. -/
+theorem canonicalDiff_of_canonicalize_diff {m : Nat} {b₁ b₂ : BitSyndrome m}
+    (hcan : CanonicalDiff m (canonicalizeSyndrome m b₁) (canonicalizeSyndrome m b₂)) :
+    CanonicalDiff m b₁ b₂ := by
+  rcases hcan with ⟨u, v, huv, hne⟩ | ⟨u, v, huv, hne⟩ | ⟨u, hne⟩ | ⟨hm, hne⟩
+  · refine Or.inl ⟨u, v, huv, ?_⟩
+    dsimp only [canonicalizeSyndrome] at hne
+    rw [if_pos huv, if_pos huv] at hne
+    exact hne
+  · refine Or.inr (Or.inl ⟨u, v, huv, ?_⟩)
+    dsimp only [canonicalizeSyndrome] at hne
+    rw [if_pos huv, if_pos huv] at hne
+    exact hne
+  · exact Or.inr (Or.inr (Or.inl ⟨u, hne⟩))
+  · refine Or.inr (Or.inr (Or.inr ⟨hm, ?_⟩))
+    dsimp only [canonicalizeSyndrome] at hne
+    rw [if_pos hm, if_pos hm] at hne
+    exact hne
+
+/-- Нормализация не меняет матрицу-представитель `witnessMatrix m b`. -/
+theorem witnessMatrix_canonicalize (m : Nat) (b : BitSyndrome m) :
+    witnessMatrix m (canonicalizeSyndrome m b) = witnessMatrix m b := by
+  funext i j
+  dsimp only [witnessMatrix, canonicalizeSyndrome]
+  if hi : i.val < m then
+    if hj : j.val < m then
+      simp only [hi, hj, dite_true]
+      dsimp only
+      if h1 : i.val < j.val then
+        simp only [h1, ite_true]
+      else if h2 : j.val < i.val then
+        simp only [h1, h2, ite_true, ite_false]
+      else
+        simp only [h1, h2, ite_false]
+    else
+      simp only [hi, hj, dite_true, dite_false]
+      dsimp only
+      if h1 : i.val < 2 * m - 1 - j.val then
+        simp only [h1, ite_true]
+      else if h2 : 2 * m - 1 - j.val < i.val then
+        simp only [h1, h2, ite_true, ite_false]
+      else
+        have hpos : 0 < m := by omega
+        simp only [h1, h2, ite_false]
+        rw [if_pos hpos]
+  else
+    if hj : j.val < m then
+      simp only [hi, hj, dite_true, dite_false]
+      dsimp only
+      if h1 : j.val < 2 * m - 1 - i.val then
+        simp only [h1, ite_true]
+      else if h2 : 2 * m - 1 - i.val < j.val then
+        simp only [h1, h2, ite_true, ite_false]
+      else
+        have hpos : 0 < m := by omega
+        simp only [h1, h2, ite_false]
+        rw [if_pos hpos]
+    else
+      simp only [hi, hj, dite_false]
+
+end EvenClifford05ExactQuotient
 
