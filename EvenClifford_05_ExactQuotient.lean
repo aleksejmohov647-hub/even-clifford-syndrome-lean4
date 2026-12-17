@@ -2025,4 +2025,185 @@ theorem decodeBitSyndrome_eq_iff_coset (m : Nat) (hm : 2 ≤ m)
         omega
       rw [hmod]
 
+/-- Кососимметрическая матрица-представитель `repMatrix m b : Mat (2 * m)`,
+    согласованная по знаку с `decodeBitSyndrome m` на всех орбитах
+    (`pairUpper`, `pairCross`, `antiBit`, `tauBit`): на орбите `pairCross`
+    ненулевым оставлен только верхне-правый блок `(u, comp v)` при `u < v`
+    (и кососимметричный к нему `(comp v, u)`), благодаря чему разность
+    `X u (comp v) - X (comp u) v` равна `boolToInt (b.pairCross u v)`. -/
+def repMatrix (m : Nat) (b : BitSyndrome m) : Mat (2 * m) :=
+  fun i j =>
+    let iv := i.val
+    let jv := j.val
+    if hi : iv < m then
+      if hj : jv < m then
+        if iv < jv then boolToInt (b.pairUpper ⟨iv, hi⟩ ⟨jv, hj⟩)
+        else if jv < iv then -boolToInt (b.pairUpper ⟨jv, hj⟩ ⟨iv, hi⟩)
+        else 0
+      else
+        let j' := 2 * m - 1 - jv
+        have hj' : j' < m := by omega
+        if iv < j' then boolToInt (b.pairCross ⟨iv, hi⟩ ⟨j', hj'⟩)
+        else if j' < iv then 0
+        else
+          boolToInt (b.antiBit ⟨iv, hi⟩) +
+            (if iv = 0 then 2 * boolToInt b.tauBit else 0)
+    else
+      let i' := 2 * m - 1 - iv
+      have hi' : i' < m := by omega
+      if hj : jv < m then
+        if jv < i' then -boolToInt (b.pairCross ⟨jv, hj⟩ ⟨i', hi'⟩)
+        else if i' < jv then 0
+        else
+          -(boolToInt (b.antiBit ⟨i', hi'⟩) +
+            (if i' = 0 then 2 * boolToInt b.tauBit else 0))
+      else 0
+
+/-- Каждая матрица-представитель `repMatrix m b` кососимметрична. -/
+theorem isSkew_repMatrix (m : Nat) (b : BitSyndrome m) :
+    IsSkew (repMatrix m b) := by
+  intro i j
+  by_cases hi : i.val < m <;> by_cases hj : j.val < m
+  · simp only [repMatrix, hi, hj, dite_true]
+    by_cases h1 : i.val < j.val
+    · have h2 : ¬ j.val < i.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      try omega
+    · by_cases h2 : j.val < i.val
+      · simp only [h1, h2, ite_true, ite_false]
+        try omega
+      · simp only [h1, h2, ite_false]
+        rfl
+  · simp only [repMatrix, hi, hj, dite_true, dite_false]
+    by_cases h1 : i.val < 2 * m - 1 - j.val
+    · have h2 : ¬ 2 * m - 1 - j.val < i.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      try omega
+    · by_cases h2 : 2 * m - 1 - j.val < i.val
+      · simp only [h1, h2, ite_true, ite_false]
+        rfl
+      · have heq : 2 * m - 1 - j.val = i.val := by omega
+        simp only [h1, h2, ite_false]
+        simp only [heq]
+        try omega
+  · simp only [repMatrix, hi, hj, dite_true, dite_false]
+    by_cases h1 : j.val < 2 * m - 1 - i.val
+    · have h2 : ¬ 2 * m - 1 - i.val < j.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      try omega
+    · by_cases h2 : 2 * m - 1 - i.val < j.val
+      · simp only [h1, h2, ite_true, ite_false]
+        rfl
+      · have heq : 2 * m - 1 - i.val = j.val := by omega
+        simp only [h1, h2, ite_false]
+        simp only [heq]
+        try omega
+  · simp only [repMatrix, hi, hj, dite_false]
+    rfl
+
+/-- Антидиагональные элементы матрицы `repMatrix m b` на верхней половине `u : Fin m`. -/
+private theorem repMatrix_anti_eq (m : Nat) (b : BitSyndrome m) (u : Fin m) :
+    repMatrix m b ⟨u.val, by omega⟩ ⟨2 * m - 1 - u.val, by omega⟩ =
+      boolToInt (b.antiBit u) + (if u.val = 0 then 2 * boolToInt b.tauBit else 0) := by
+  dsimp only [repMatrix]
+  have hu : u.val < m := u.isLt
+  have hcomp : ¬ 2 * m - 1 - u.val < m := by omega
+  have hback : 2 * m - 1 - (2 * m - 1 - u.val) = u.val := by omega
+  simp only [hu, hcomp, dite_true, dite_false, hback, Nat.lt_irrefl, ite_false]
+
+/-- Правая обратная: декодер `decodeBitSyndrome m` восстанавливает из
+    `repMatrix m b` нормализованный синдром `canonicalizeSyndrome m b`. -/
+theorem decodeBitSyndrome_repMatrix (m : Nat) (b : BitSyndrome m) :
+    decodeBitSyndrome m (repMatrix m b) = canonicalizeSyndrome m b := by
+  have hboolInj : ∀ x y : Bool, boolToInt x = boolToInt y → x = y := by
+    intro x y hxy
+    cases x <;> cases y <;> first | rfl | cases hxy
+  have hanti : ∀ u : Fin m,
+      (decodeBitSyndrome m (repMatrix m b)).antiBit u = b.antiBit u := by
+    intro u
+    apply hboolInj
+    dsimp only [decodeBitSyndrome]
+    rw [boolToInt_isOddInt, repMatrix_anti_eq m b u]
+    by_cases h0 : u.val = 0 <;> cases b.antiBit u <;> cases b.tauBit <;>
+      simp [h0, boolToInt] <;> omega
+  have hap : antiParitySum m (repMatrix m b) =
+      sumNat m (fun k => if hk : k < m then boolToInt (b.antiBit ⟨k, hk⟩) else 0) := by
+    rw [← sum_antiBit_decode_eq_antiParitySum m (repMatrix m b)]
+    exact sumNat_congr_lt m _ _ (fun k hk => by
+      rw [dite_eq_left hk, dite_eq_left hk, hanti ⟨k, hk⟩])
+  have htau : tauM m (repMatrix m b) =
+      antiParitySum m (repMatrix m b) +
+        (if 0 < m then 2 * boolToInt b.tauBit else 0) := by
+    rw [hap]
+    unfold tauM
+    have hsplit : ∀ r : Nat, r ≤ m →
+        sumNat r (fun u =>
+          if hu : u < 2 * m then
+            repMatrix m b ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩
+          else 0) =
+        sumNat r (fun k => if hk : k < m then boolToInt (b.antiBit ⟨k, hk⟩) else 0) +
+          (if 0 < r then 2 * boolToInt b.tauBit else 0) := by
+      intro r hr
+      induction r with
+      | zero =>
+        simp only [sumNat, Nat.lt_irrefl, ite_false]
+        omega
+      | succ n ih =>
+        have hn : n < m := by omega
+        have hn2 : n < 2 * m := by omega
+        simp only [sumNat, hn, hn2, dite_true]
+        rw [ih (by omega), repMatrix_anti_eq m b ⟨n, hn⟩]
+        by_cases h0 : n = 0
+        · subst h0
+          simp only [Nat.zero_lt_succ, Nat.lt_irrefl, ite_true, ite_false]
+          omega
+        · have hpos : 0 < n := by omega
+          simp only [Nat.zero_lt_succ, hpos, h0, ite_true, ite_false]
+          omega
+    exact hsplit m (Nat.le_refl m)
+  apply eq_of_not_canonicalDiff
+    (decodeBitSyndrome_isCanonical m (repMatrix m b))
+    (isCanonical_canonicalizeSyndrome m b)
+  intro hdiff
+  rcases hdiff with ⟨u, v, huv, hne⟩ | ⟨u, v, huv, hne⟩ | ⟨u, hne⟩ | ⟨hm, hne⟩
+  · apply hne
+    apply hboolInj
+    dsimp only [decodeBitSyndrome, canonicalizeSyndrome]
+    rw [ite_eq_left huv, ite_eq_left huv, boolToInt_isOddInt]
+    have h1 : repMatrix m b ⟨u.val, by omega⟩ ⟨v.val, by omega⟩ =
+        boolToInt (b.pairUpper u v) := by
+      dsimp only [repMatrix]
+      simp only [u.isLt, v.isLt, dite_true, huv, ite_true]
+    have h2 : repMatrix m b (comp ⟨u.val, by omega⟩) (comp ⟨v.val, by omega⟩) = 0 := by
+      dsimp only [repMatrix, comp]
+      have hu' : ¬ 2 * m - 1 - u.val < m := by omega
+      have hv' : ¬ 2 * m - 1 - v.val < m := by omega
+      simp only [hu', hv', dite_false]
+    rw [h1, h2]
+    cases b.pairUpper u v <;> decide
+  · apply hne
+    apply hboolInj
+    dsimp only [decodeBitSyndrome, canonicalizeSyndrome]
+    rw [ite_eq_left huv, ite_eq_left huv, boolToInt_isOddInt]
+    have h1 : repMatrix m b ⟨u.val, by omega⟩ (comp ⟨v.val, by omega⟩) =
+        boolToInt (b.pairCross u v) := by
+      dsimp only [repMatrix, comp]
+      have hv' : ¬ 2 * m - 1 - v.val < m := by omega
+      have hback : 2 * m - 1 - (2 * m - 1 - v.val) = v.val := by omega
+      simp only [u.isLt, hv', dite_true, dite_false, hback, huv, ite_true]
+    have h2 : repMatrix m b (comp ⟨u.val, by omega⟩) ⟨v.val, by omega⟩ = 0 := by
+      dsimp only [repMatrix, comp]
+      have hu' : ¬ 2 * m - 1 - u.val < m := by omega
+      have hback : 2 * m - 1 - (2 * m - 1 - u.val) = u.val := by omega
+      have hnot : ¬ v.val < u.val := by omega
+      simp only [hu', v.isLt, dite_true, dite_false, hback, hnot, ite_false, huv, ite_true]
+    rw [h1, h2]
+    cases b.pairCross u v <;> decide
+  · exact hne (hanti u)
+  · apply hne
+    dsimp only [decodeBitSyndrome, canonicalizeSyndrome]
+    rw [ite_eq_left hm, ite_eq_left hm, htau, ite_eq_left hm]
+    cases b.tauBit <;> simp [boolToInt]
+
 end EvenClifford05ExactQuotient
+
