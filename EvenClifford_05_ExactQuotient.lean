@@ -19,14 +19,21 @@ import EvenClifford_01a_SumBase
    `InGeneratedLattice m X ↔ InLatticeInv m X`,
    а также следствие `four_skew_in_generated`: для любой кососимметрической
    `X` выполнено `InGeneratedLattice m (matSmul 4 X)`.
-4. **Координатный синдром и арифметика индекса** (`SyndromeData`, `syndromeOf`,
-   `SyndromeData.IsZero`, `quotientIndexLog2`, `quotientIndexLog2_decomp`,
-   `cl40_index_log2_eq_50`, `syndromeOf_zero_iff_inGenerated`,
-   `error_invisible_iff_in_generated`):
-   `SyndromeData m` хранит вычеты `offSame`, `offCross`, `antiDiff` по модулю `2`
-   и `antiBase = tauM m X % 4` (где `tauM m X = ∑_{u < m} X u (comp u)`, откуда
-   `antiBase % 2 = (∑_{u < m} antiDiff u) % 2`), а обращение `syndromeOf` в
-   нуль на `so(2 * m, ℤ)` равносильно принадлежности `InGeneratedLattice m`.
+4. **Координатный синдром, каноническое сечение и арифметика индекса**
+   (`SyndromeData`, `syndromeOf`, `quotientIndexLog2`,
+   `quotientIndexLog2_eq_sq_add_one`, `cl40_index_log2_eq_50`,
+   `syndromeOf_zero_iff_inGenerated`, `coset_eq_iff_syndromeOf_eq`,
+   `BitSyndrome`, `canonicalizeSyndrome`, `decodeBitSyndrome`, `repMatrix`,
+   `decodeBitSyndrome_eq_iff_coset`, `decodeBitSyndrome_repMatrix`,
+   `matSub_repMatrix_decode_in_generated`, `repMatrix_coset_unique`):
+   `SyndromeData m` хранит `pairDiff x y = (X x y - X (comp x) (comp y)) % 2`,
+   `antiMod2 u = X u (comp u) % 2` и `tauMod4 = tauM m X % 4`.
+   На кососимметрических матрицах при `m ≥ 2` зануление `syndromeOf m X`
+   равносильно `InGeneratedLattice m X`, равенство `syndromeOf m X = syndromeOf m Y`
+   равносильно принадлежности разности смежному классу, а пара
+   `(decodeBitSyndrome m, repMatrix m)` задаёт существование и единственность
+   канонического представителя для нормализованных `BitSyndrome m`
+   (ранний слой `witnessMatrix` / `InvariantDiff` сохранён для совместимости).
 5. **Граница применимости**: модуль относится к базовой бесточечной инволюции
    `comp` без смены знака на антидиагонали (`sω = 1`, чётное число отрицательных
    квадратов `q`); смешанные сигнатуры `Cl(p, q)` с нечётным `q` (`sω = -1`)
@@ -36,6 +43,7 @@ import EvenClifford_01a_SumBase
    проверки целочисленного порождения звёздных рёбер `H (±1) 0 v` без потерь
    множителя `2`.
 -/
+
 
 namespace EvenClifford05ExactQuotient
 
