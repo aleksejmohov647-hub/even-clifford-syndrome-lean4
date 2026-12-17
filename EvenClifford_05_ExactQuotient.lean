@@ -320,7 +320,7 @@ theorem antidiagSum_apply (m : Nat) (c : Nat → Int) (r : Nat) (hr : r ≤ m)
     simp only [sumNat]
     rw [dite_eq_left hkm]
 
-        /-- Поэлементное совпадение `reconstructFromBlocks m X = X` для любой
+/-- Поэлементное совпадение `reconstructFromBlocks m X = X` для любой
     кососимметрической матрицы `X`. -/
 theorem reconstructFromBlocks_eq_self (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X) :
     reconstructFromBlocks m X = X := by
