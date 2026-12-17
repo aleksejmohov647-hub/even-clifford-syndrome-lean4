@@ -2279,12 +2279,12 @@ theorem two_mul_tri_eq_mul_pred (m : Nat) :
     induction k with
     | zero => rfl
     | succ r ih =>
-      have h1 : (r + 2) * (r + 1) = (r + 1) * r + 2 * (r + 1) := by
+      have h1 : (r + 1 + 1) * (r + 1) = (r + 1) * r + 2 * (r + 1) := by
         calc
-          (r + 2) * (r + 1) = (r + 1) * (r + 2) := Nat.mul_comm _ _
+          (r + 1 + 1) * (r + 1) = (r + 1) * (r + 1 + 1) := Nat.mul_comm _ _
           _ = (r + 1) * r + (r + 1) * 2 := Nat.mul_add (r + 1) r 2
           _ = (r + 1) * r + 2 * (r + 1) := by rw [Nat.mul_comm (r + 1) 2]
-      omega
+      rw [h1, Nat.add_mul_div_left _ _ (by decide : 0 < 2), Nat.mul_add, ih]
 
 /-- Сумма числа слотов `pairUpper`, `pairCross`, `antiBit` и `tauBit`
     равна `quotientIndexLog2 m`. -/
@@ -2300,5 +2300,3 @@ theorem cl40_slot_decomp :
   decide
 
 end AuditModule2
-
-
