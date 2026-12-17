@@ -2267,5 +2267,38 @@ theorem isCanonicalSyndrome_iff_canonicalize_eq_self (m : Nat) (b : BitSyndrome 
     rw [← heq]
     exact isCanonical_canonicalizeSyndrome m b
 
-end AuditModule1
+section AuditModule2
+
+/-- Чётность произведения двух соседних натуральных чисел `m * (m - 1)`. -/
+theorem two_mul_tri_eq_mul_pred (m : Nat) :
+    2 * (m * (m - 1) / 2) = m * (m - 1) := by
+  cases m with
+  | zero => rfl
+  | succ k =>
+    rw [Nat.add_sub_cancel]
+    induction k with
+    | zero => rfl
+    | succ r ih =>
+      have h1 : (r + 2) * (r + 1) = (r + 1) * r + 2 * (r + 1) := by
+        calc
+          (r + 2) * (r + 1) = (r + 1) * (r + 2) := Nat.mul_comm _ _
+          _ = (r + 1) * r + (r + 1) * 2 := Nat.mul_add (r + 1) r 2
+          _ = (r + 1) * r + 2 * (r + 1) := by rw [Nat.mul_comm (r + 1) 2]
+      omega
+
+/-- Сумма числа слотов `pairUpper`, `pairCross`, `antiBit` и `tauBit`
+    равна `quotientIndexLog2 m`. -/
+theorem bitSyndrome_slot_count_eq_quotientIndexLog2 (m : Nat) :
+    m * (m - 1) / 2 + m * (m - 1) / 2 + m + 1 = quotientIndexLog2 m := by
+  unfold quotientIndexLog2
+  have h := two_mul_tri_eq_mul_pred m
+  omega
+
+/-- Для `m = 7` (`so(14)`) разложение `21 + 21 + 7 + 1 = 50 = quotientIndexLog2 7`. -/
+theorem cl40_slot_decomp :
+    7 * (7 - 1) / 2 + 7 * (7 - 1) / 2 + 7 + 1 = 50 := by
+  decide
+
+end AuditModule2
+
 
