@@ -1748,7 +1748,6 @@ theorem tauM_sub_antiParitySum_mod4 (m : Nat) (X : Mat (2 * m)) :
         have hn : n < m := by omega
         have hn2 : n < 2 * m := by omega
         simp only [sumNat, hn, hn2, dite_true]
-        have hdiv := Int.ediv_add_emod (X ⟨n, hn2⟩ ⟨2 * m - 1 - n, by omega⟩) 2
         have hprev := ih (by omega)
         omega
     exact hstep m (Nat.le_refl m)
