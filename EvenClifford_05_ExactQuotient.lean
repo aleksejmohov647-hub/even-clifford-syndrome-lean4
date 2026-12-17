@@ -1705,5 +1705,117 @@ theorem canonicalize_ne_iff_invariantDiff (m : Nat) (b₁ b₂ : BitSyndrome m) 
     rw [hw] at hdiff
     exact invariantDiff_irrefl m (witnessMatrix m b₂) hdiff
 
+/-- Проверка нечётности целого числа по евклидову остатку `Int.emod`. -/
+def isOddInt (z : Int) : Bool := z % 2 == 1
+
+theorem boolToInt_isOddInt (z : Int) : boolToInt (isOddInt z) = z % 2 := by
+  have hge : 0 ≤ z % 2 := Int.emod_nonneg z (by decide)
+  have hlt : z % 2 < 2 := Int.emod_lt_of_pos z (by decide)
+  unfold isOddInt boolToInt
+  rcases (by omega : z % 2 = 0 ∨ z % 2 = 1) with h0 | h1
+  · rw [h0]; rfl
+  · rw [h1]; rfl
+
+/-- Сумма вычетов чётности верхней половины антидиагонали. -/
+def antiParitySum (m : Nat) (X : Mat (2 * m)) : Int :=
+  sumNat m (fun k =>
+    if hk : k < m then
+      let xk : Fin (2 * m) := ⟨k, by omega⟩
+      X xk (comp xk) % 2
+    else 0)
+
+/-- Разность `tauM m X - antiParitySum m X` всегда чётна, поэтому её остаток
+    по модулю `4` равен `0` или `2`. -/
+theorem tauM_sub_antiParitySum_mod4 (m : Nat) (X : Mat (2 * m)) :
+    (tauM m X - antiParitySum m X) % 4 = 0 ∨
+    (tauM m X - antiParitySum m X) % 4 = 2 := by
+  let d : Int := tauM m X - antiParitySum m X
+  have hge : 0 ≤ d % 4 := Int.emod_nonneg d (by decide)
+  have hlt : d % 4 < 4 := Int.emod_lt_of_pos d (by decide)
+  have heven : d % 2 = 0 := by
+    dsimp only [d]
+    unfold tauM antiParitySum
+    have hstep : ∀ r, r ≤ m →
+        (sumNat r (fun u =>
+          if hu : u < 2 * m then X ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0) -
+         sumNat r (fun k =>
+          if hk : k < m then
+            let xk : Fin (2 * m) := ⟨k, by omega⟩
+            X xk (comp xk) % 2
+          else 0)) % 2 = 0 := by
+      intro r hr
+      induction r with
+      | zero => simp only [sumNat]; omega
+      | succ n ih =>
+        have hn : n < m := by omega
+        have hn2 : n < 2 * m := by omega
+        simp only [sumNat, hn, hn2, dite_true]
+        dsimp only
+        have hprev := ih (by omega)
+        omega
+    exact hstep m (Nat.le_refl m)
+  have hmod : (d % 4) % 2 = 0 := by
+    have h := Int.emod_emod_of_dvd d (by decide : (2 : Int) ∣ 4)
+    rw [heven] at h
+    exact h
+  have hcases : d % 4 = 0 ∨ d % 4 = 1 ∨ d % 4 = 2 ∨ d % 4 = 3 := by omega
+  rcases hcases with h0 | h1 | h2 | h3
+  · exact Or.inl h0
+  · rw [h1] at hmod; cases hmod
+  · exact Or.inr h2
+  · rw [h3] at hmod; cases hmod
+
+/-- Извлечение канонического набора независимых битов из матрицы `X`.
+    Знак в `pairCross` согласован с `syndromeOf.pairDiff`; интерпретация как
+    координаты смежного класса по `InGeneratedLattice m` действует при `2 ≤ m`. -/
+def decodeBitSyndrome (m : Nat) (X : Mat (2 * m)) : BitSyndrome m where
+  pairUpper u v :=
+    if u.val < v.val then
+      let xu : Fin (2 * m) := ⟨u.val, by omega⟩
+      let xv : Fin (2 * m) := ⟨v.val, by omega⟩
+      isOddInt (X xu xv - X (comp xu) (comp xv))
+    else false
+  pairCross u v :=
+    if u.val < v.val then
+      let xu : Fin (2 * m) := ⟨u.val, by omega⟩
+      let xv : Fin (2 * m) := ⟨v.val, by omega⟩
+      isOddInt (X xu (comp xv) - X (comp xu) xv)
+    else false
+  antiBit u :=
+    let xu : Fin (2 * m) := ⟨u.val, by omega⟩
+    isOddInt (X xu (comp xu))
+  tauBit :=
+    if 0 < m then (tauM m X - antiParitySum m X) % 4 == 2 else false
+
+theorem sum_antiBit_decode_eq_antiParitySum (m : Nat) (X : Mat (2 * m)) :
+    sumNat m (fun k =>
+      if hk : k < m then boolToInt ((decodeBitSyndrome m X).antiBit ⟨k, hk⟩) else 0) =
+    antiParitySum m X := by
+  unfold antiParitySum
+  have hstep : ∀ r, r ≤ m →
+      sumNat r (fun k =>
+        if hk : k < m then boolToInt ((decodeBitSyndrome m X).antiBit ⟨k, hk⟩) else 0) =
+      sumNat r (fun k =>
+        if hk : k < m then
+          let xk : Fin (2 * m) := ⟨k, by omega⟩
+          X xk (comp xk) % 2
+        else 0) := by
+    intro r hr
+    induction r with
+    | zero => rfl
+    | succ n ih =>
+      have hn : n < m := by omega
+      simp only [sumNat, hn, dite_true]
+      rw [ih (by omega)]
+      exact congrArg (_ + ·) (boolToInt_isOddInt _)
+  exact hstep m (Nat.le_refl m)
+
+theorem decodeBitSyndrome_isCanonical (m : Nat) (X : Mat (2 * m)) :
+    IsCanonicalSyndrome m (decodeBitSyndrome m X) :=
+  ⟨fun _ _ h => by dsimp only [decodeBitSyndrome]; exact ite_eq_right h,
+   fun _ _ h => by dsimp only [decodeBitSyndrome]; exact ite_eq_right h,
+   fun hm => by dsimp only [decodeBitSyndrome]; exact ite_eq_right (by omega)⟩
+
 end EvenClifford05ExactQuotient
+
 
