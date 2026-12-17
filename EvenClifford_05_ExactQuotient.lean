@@ -381,3 +381,163 @@ theorem F_apply_of_ne {N : Nat} (a b i j : Fin N) (hab : a ≠ b) :
   · by_cases h2 : b = i ∧ a = j
     · rw [if_neg h1, if_pos h2, if_neg h1, if_pos h2]; rfl
     · rw [if_neg h1, if_neg h2, if_neg h1, if_neg h2]; rfl
+
+/-- Представитель `pairRep m x` равен `r < m` тогда и только тогда, когда
+    `x = ⟨r, _⟩` или `x = comp ⟨r, _⟩`. -/
+theorem pairRep_eq_iff (m : Nat) (x : Fin (2 * m)) (r : Nat) (hr : r < m) :
+    pairRep m x = r ↔
+      x = (⟨r, by omega⟩ : Fin (2 * m)) ∨ x = comp ⟨r, by omega⟩ := by
+  unfold pairRep
+  constructor
+  · intro h
+    by_cases hxm : x.val < m
+    · rw [if_pos hxm] at h
+      exact Or.inl (Fin.ext h)
+    · rw [if_neg hxm] at h
+      refine Or.inr (Fin.ext ?_)
+      simp only [comp]
+      omega
+  · rintro (rfl | rfl)
+    · exact if_pos hr
+    · have hnot : ¬ (2 * m - 1 - r < m) := by omega
+      simp only [comp, hnot, ↓reduceIte]
+      omega
+
+/-- Для `u < v < m` и кососимметрической `X` блок `offdiagBlock m X u v i j`
+    равен `X i j` ровно тогда, когда неупорядоченная пара `{pairRep m i, pairRep m j}`
+    совпадает с `{u, v}`, и `0` иначе. -/
+theorem offdiagBlock_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
+    (u v : Nat) (huv : u < v) (hvm : v < m) (i j : Fin (2 * m)) :
+    offdiagBlock m X u v i j =
+      if (pairRep m i = u ∧ pairRep m j = v) ∨ (pairRep m i = v ∧ pairRep m j = u)
+      then X i j else 0 := by
+  have hum : u < m := by omega
+  let xu : Fin (2 * m) := ⟨u, by omega⟩
+  let xv : Fin (2 * m) := ⟨v, by omega⟩
+  have hne1 : xu ≠ xv := fun h => by
+    have hv := congrArg Fin.val h; dsimp only [xu, xv] at hv; omega
+  have hne2 : comp xu ≠ comp xv := fun h => hne1 (comp_inj h)
+  have hne3 : xu ≠ comp xv := fun h => by
+    have hv := congrArg Fin.val h; simp only [xu, xv, comp] at hv; omega
+  have hne4 : comp xu ≠ xv := fun h => by
+    have hv := congrArg Fin.val h; simp only [xu, xv, comp] at hv; omega
+  have hdisj : ∀ (a b : Fin (2 * m)),
+      (a = xu ∨ a = comp xu) → (b = xv ∨ b = comp xv) → a ≠ b := by
+    rintro a b (rfl | rfl) (rfl | rfl)
+    · exact hne1
+    · exact hne3
+    · exact hne4
+    · exact hne2
+  have hstep : ∀ (a b : Fin (2 * m)),
+      (a = xu ∨ a = comp xu) → (b = xv ∨ b = comp xv) →
+      X a b * F a b i j =
+        if (i = a ∧ j = b) ∨ (i = b ∧ j = a) then X i j else 0 := by
+    intro a b ha hb
+    rw [smul_F_apply_skew X hSkew a b i j (hdisj a b ha hb)]
+    have hiff : ((a = i ∧ b = j) ∨ (b = i ∧ a = j)) ↔
+        ((i = a ∧ j = b) ∨ (i = b ∧ j = a)) := by
+      constructor <;> rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩)
+      · exact Or.inl ⟨rfl, rfl⟩
+      · exact Or.inr ⟨rfl, rfl⟩
+      · exact Or.inl ⟨rfl, rfl⟩
+      · exact Or.inr ⟨rfl, rfl⟩
+    by_cases h : (i = a ∧ j = b) ∨ (i = b ∧ j = a)
+    · rw [if_pos (hiff.mpr h), if_pos h]
+    · rw [if_neg (fun hc => h (hiff.mp hc)), if_neg h]
+  rw [offdiagBlock, dite_eq_left hum, dite_eq_left hvm]
+  dsimp only [matAdd, matSmul]
+  rw [hstep xu xv (Or.inl rfl) (Or.inl rfl),
+      hstep (comp xu) (comp xv) (Or.inr rfl) (Or.inr rfl),
+      hstep xu (comp xv) (Or.inl rfl) (Or.inr rfl),
+      hstep (comp xu) xv (Or.inr rfl) (Or.inl rfl)]
+  have hpi_u := pairRep_eq_iff m i u hum
+  have hpi_v := pairRep_eq_iff m i v hvm
+  have hpj_u := pairRep_eq_iff m j u hum
+  have hpj_v := pairRep_eq_iff m j v hvm
+  have hcu_ne : xu ≠ comp xu := (comp_ne_self (by omega : (2 * m) % 2 = 0) xu).symm
+  have hcv_ne : xv ≠ comp xv := (comp_ne_self (by omega : (2 * m) % 2 = 0) xv).symm
+  have honly : ∀ (a0 b0 a b : Fin (2 * m)),
+      (a0 = xu ∨ a0 = comp xu) → (b0 = xv ∨ b0 = comp xv) →
+      (a = xu ∨ a = comp xu) → (b = xv ∨ b = comp xv) →
+      ((i = a0 ∧ j = b0) ∨ (i = b0 ∧ j = a0)) →
+      (if (i = a ∧ j = b) ∨ (i = b ∧ j = a) then X i j else 0) =
+        if a = a0 ∧ b = b0 then X i j else 0 := by
+    intro a0 b0 a b ha0 hb0 ha hb h0
+    by_cases heq : a = a0 ∧ b = b0
+    · rcases heq with ⟨rfl, rfl⟩
+      rw [if_pos h0, if_pos ⟨rfl, rfl⟩]
+    · rw [if_neg heq, if_neg]
+      rintro (⟨hi, hj⟩ | ⟨hi, hj⟩)
+      · rcases h0 with ⟨hi0, hj0⟩ | ⟨hi0, hj0⟩
+        · exact heq ⟨hi.symm.trans hi0, hj.symm.trans hj0⟩
+        · exact hdisj a b0 ha hb0 (hi.symm.trans hi0)
+      · rcases h0 with ⟨hi0, hj0⟩ | ⟨hi0, hj0⟩
+        · exact hdisj a0 b ha0 hb (hi0.symm.trans hi)
+        · exact heq ⟨hj.symm.trans hj0, hi.symm.trans hi0⟩
+  by_cases hhit :
+      (pairRep m i = u ∧ pairRep m j = v) ∨ (pairRep m i = v ∧ pairRep m j = u)
+  · rw [if_pos hhit]
+    obtain ⟨a0, b0, ha0, hb0, h0⟩ :
+        ∃ a0 b0 : Fin (2 * m),
+          (a0 = xu ∨ a0 = comp xu) ∧ (b0 = xv ∨ b0 = comp xv) ∧
+          ((i = a0 ∧ j = b0) ∨ (i = b0 ∧ j = a0)) := by
+      rcases hhit with ⟨hi, hj⟩ | ⟨hi, hj⟩
+      · exact ⟨i, j, hpi_u.mp hi, hpj_v.mp hj, Or.inl ⟨rfl, rfl⟩⟩
+      · exact ⟨j, i, hpj_u.mp hj, hpi_v.mp hi, Or.inr ⟨rfl, rfl⟩⟩
+    rw [honly a0 b0 xu xv ha0 hb0 (Or.inl rfl) (Or.inl rfl) h0,
+        honly a0 b0 (comp xu) (comp xv) ha0 hb0 (Or.inr rfl) (Or.inr rfl) h0,
+        honly a0 b0 xu (comp xv) ha0 hb0 (Or.inl rfl) (Or.inr rfl) h0,
+        honly a0 b0 (comp xu) xv ha0 hb0 (Or.inr rfl) (Or.inl rfl) h0]
+    have hval : ∀ (a b : Fin (2 * m)),
+        (if a = a0 ∧ b = b0 then X i j else (0 : Int)) =
+          if a = a0 then (if b = b0 then X i j else 0) else 0 := by
+      intro a b
+      by_cases ha : a = a0 <;> by_cases hb : b = b0
+      · rw [if_pos ⟨ha, hb⟩, if_pos ha, if_pos hb]
+      · rw [if_neg (fun h => hb h.2), if_pos ha, if_neg hb]
+      · rw [if_neg (fun h => ha h.1), if_neg ha]
+      · rw [if_neg (fun h => ha h.1), if_neg ha]
+    have h1 : (if xu = a0 ∧ xv = b0 then X i j else (0 : Int)) =
+        if xu = a0 then (if xv = b0 then X i j else 0) else 0 := hval xu xv
+    have h2 : (if comp xu = a0 ∧ comp xv = b0 then X i j else (0 : Int)) =
+        if comp xu = a0 then (if comp xv = b0 then X i j else 0) else 0 :=
+      hval (comp xu) (comp xv)
+    have h3 : (if xu = a0 ∧ comp xv = b0 then X i j else (0 : Int)) =
+        if xu = a0 then (if comp xv = b0 then X i j else 0) else 0 :=
+      hval xu (comp xv)
+    have h4 : (if comp xu = a0 ∧ xv = b0 then X i j else (0 : Int)) =
+        if comp xu = a0 then (if xv = b0 then X i j else 0) else 0 :=
+      hval (comp xu) xv
+    rcases ha0 with rfl | rfl <;> rcases hb0 with rfl | rfl
+    · rw [if_pos rfl, if_pos rfl] at h1
+      rw [if_neg hcu_ne.symm] at h2
+      rw [if_pos rfl, if_neg hcv_ne.symm] at h3
+      rw [if_neg hcu_ne.symm] at h4
+      rw [h1, h2, h3, h4]; omega
+    · rw [if_pos rfl, if_neg hcv_ne] at h1
+      rw [if_neg hcu_ne.symm] at h2
+      rw [if_pos rfl, if_pos rfl] at h3
+      rw [if_neg hcu_ne.symm] at h4
+      rw [h1, h2, h3, h4]; omega
+    · rw [if_neg hcu_ne] at h1
+      rw [if_pos rfl, if_neg hcv_ne.symm] at h2
+      rw [if_neg hcu_ne] at h3
+      rw [if_pos rfl, if_pos rfl] at h4
+      rw [h1, h2, h3, h4]; omega
+    · rw [if_neg hcu_ne] at h1
+      rw [if_pos rfl, if_pos rfl] at h2
+      rw [if_neg hcu_ne] at h3
+      rw [if_pos rfl, if_neg hcv_ne] at h4
+      rw [h1, h2, h3, h4]; omega
+  · rw [if_neg hhit]
+    have hz : ∀ (a b : Fin (2 * m)),
+        (a = xu ∨ a = comp xu) → (b = xv ∨ b = comp xv) →
+        ¬ ((i = a ∧ j = b) ∨ (i = b ∧ j = a)) := by
+      rintro a b ha hb (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩)
+      · exact hhit (Or.inl ⟨hpi_u.mpr ha, hpj_v.mpr hb⟩)
+      · exact hhit (Or.inr ⟨hpi_v.mpr hb, hpj_u.mpr ha⟩)
+    rw [if_neg (hz xu xv (Or.inl rfl) (Or.inl rfl)),
+        if_neg (hz (comp xu) (comp xv) (Or.inr rfl) (Or.inr rfl)),
+        if_neg (hz xu (comp xv) (Or.inl rfl) (Or.inr rfl)),
+        if_neg (hz (comp xu) xv (Or.inr rfl) (Or.inl rfl))]
+    omega
