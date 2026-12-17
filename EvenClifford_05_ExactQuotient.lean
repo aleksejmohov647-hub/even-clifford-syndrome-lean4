@@ -385,7 +385,8 @@ theorem reconstructFromBlocks_eq_self (m : Nat) (X : Mat (2 * m)) (hSkew : IsSke
       · rw [fin_bne_true hab]
         by_cases hai : a = i <;> by_cases hbj : b = j <;>
           by_cases haj : a = j <;> by_cases hbi : b = i
-        all_goals simp [hai, hbj, haj, hbi, fin_beq_false]
+               all_goals simp [hai, hbj, haj, hbi, hij, Ne.symm hij, fin_beq_false]
+ 
     have hpair_eq : ∀ (x : Fin (2 * m)),
         let px := pairRep m x
         x = ⟨px, by dsimp [px, pairRep]; split <;> omega⟩ ∨
