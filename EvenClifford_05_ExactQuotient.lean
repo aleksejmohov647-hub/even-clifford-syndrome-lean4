@@ -546,6 +546,29 @@ theorem offdiagBlock_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
         ite_eq_right (hz xu (comp xv) (Or.inl rfl) (Or.inr rfl)),
         ite_eq_right (hz (comp xu) xv (Or.inr rfl) (Or.inl rfl))]
     omega
+/-- Представитель `pairRep m x` всегда строго меньше `m`. -/
+theorem pairRep_lt (m : Nat) (x : Fin (2 * m)) :
+    pairRep m x < m := by
+  unfold pairRep
+  by_cases hxm : x.val < m
+  · rw [ite_eq_left hxm]
+    exact hxm
+  · rw [ite_eq_right hxm]
+    omega
+
+/-- Инволюция `comp` сохраняет канонического представителя `pairRep m`. -/
+theorem pairRep_comp (m : Nat) (x : Fin (2 * m)) :
+    pairRep m (comp x) = pairRep m x := by
+  have hlt : pairRep m x < m := pairRep_lt m x
+  have hiff := (pairRep_eq_iff m x (pairRep m x) hlt).mp rfl
+  refine (pairRep_eq_iff m (comp x) (pairRep m x) hlt).mpr ?_
+  rcases hiff with hx | hx
+  · exact Or.inr (congrArg comp hx)
+  · left
+    have hc := congrArg comp hx
+    rw [comp_comp] at hc
+    exact hc
+
 
 /-- Сумма `sumNat k f` равна `0`, если все слагаемые при `r < k` равны `0`. -/
 theorem sumNat_eq_zero_of_all_zero (k : Nat) (f : Nat → Int)
