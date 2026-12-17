@@ -1836,8 +1836,7 @@ theorem tauMod4_decode_eq (m : Nat) (X : Mat (2 * m)) :
   · simp only [hm, ite_false]
     have hm0 : m = 0 := by omega
     subst hm0
-    simp only [tauM, antiParitySum, sumNat]
-    omega
+    unfold tauM antiParitySum sumNat
+    rfl
 
 end EvenClifford05ExactQuotient
-
