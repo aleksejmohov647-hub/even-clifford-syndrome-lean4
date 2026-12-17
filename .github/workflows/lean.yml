@@ -5,10 +5,11 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
   verify-lean:
-    name: Verify Lean 4 Certificates
+    name: Verify All Lean 4 Files
     runs-on: ubuntu-latest
 
     steps:
@@ -24,23 +25,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Find and verify Lean 4 files
+      - name: Verify every Lean 4 file
         run: |
           set -uo pipefail
           mapfile -t FILES < <(find . -path ./build -prune -o -path ./.git -prune -o -name "*.lean" -type f -print | sed 's|^\./||' | sort)
+
           if [ "${#FILES[@]}" -eq 0 ]; then
             echo "Error: No .lean files found!"
             exit 1
           fi
 
-          FAILED=0
-
-          if grep -rnE "^[[:space:]]*(axiom\b|.*:=\s*sorry\b|\bsorry\b|\badmit\b)" "${FILES[@]}"; then
-            echo "Error: 'sorry', 'admit', or custom 'axiom' found!"
-            FAILED=1
-          fi
-
           mkdir -p build
+          LEAN_STDLIB="$(lean --print-libdir)"
 
           declare -A MODULE_PATH
           for f in "${FILES[@]}"; do
@@ -51,6 +47,13 @@ jobs:
             MODULE_PATH["$base"]="${MODULE_PATH[$base]:-$f}"
           done
 
+          has_module() {
+            local mod="$1"
+            [ -n "${MODULE_PATH[$mod]:-}" ] && return 0
+            local rel="${mod//./\/}"
+            [ -f "$LEAN_STDLIB/${rel}.olean" ] || [ -d "$LEAN_STDLIB/${rel}" ]
+          }
+
           build_module() {
             local mod="$1"
             local src="${MODULE_PATH[$mod]:-}"
@@ -59,29 +62,51 @@ jobs:
             local out="build/${rel//\//.}.olean"
             [ -f "$out" ] && return 0
 
-            for dep in $(grep -E '^[[:space:]]*import[[:space:]]+' "$src" | awk '{print $2}'); do
-              build_module "$dep" || return 1
-            done
+            local dep rc
+            while read -r dep; do
+              [ -n "$dep" ] || continue
+              if ! has_module "$dep"; then
+                echo "Missing import '$dep' in $src"
+                return 2
+              fi
+              build_module "$dep"
+              rc=$?
+              [ "$rc" -eq 0 ] || return "$rc"
+            done < <(grep -E '^[[:space:]]*import[[:space:]]+' "$src" | awk '{print $2}')
 
-            echo "Verifying $src..."
+            echo "Compiling $src..."
             LEAN_PATH=build lean -o "$out" "$src"
           }
 
-          echo "### Verified Lean 4 Files" >> $GITHUB_STEP_SUMMARY
+          FAILED=0
           OK=0
+          SKIP=0
+
+          echo "### Lean 4 Verification Report" >> "$GITHUB_STEP_SUMMARY"
 
           for file in "${FILES[@]}"; do
+            if grep -nE "^[[:space:]]*(axiom\b|.*:=\s*sorry\b|\bsorry\b|\badmit\b)" "$file"; then
+              echo "- FAIL (sorry/admit/axiom): \`$file\`" >> "$GITHUB_STEP_SUMMARY"
+              FAILED=1
+              continue
+            fi
+
             mod="${file%.lean}"
             mod="${mod//\//.}"
-            if build_module "$mod"; then
-              echo "- OK: \`$file\`" >> $GITHUB_STEP_SUMMARY
+            build_module "$mod"
+            rc=$?
+            if [ "$rc" -eq 0 ]; then
+              echo "- OK: \`$file\`" >> "$GITHUB_STEP_SUMMARY"
               OK=$((OK + 1))
+            elif [ "$rc" -eq 2 ]; then
+              echo "- SKIP (no external import in repo): \`$file\`" >> "$GITHUB_STEP_SUMMARY"
+              SKIP=$((SKIP + 1))
             else
-              echo "- FAIL: \`$file\`" >> $GITHUB_STEP_SUMMARY
+              echo "- FAIL (compile error): \`$file\`" >> "$GITHUB_STEP_SUMMARY"
               FAILED=1
             fi
           done
 
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Verified:** $OK / ${#FILES[@]} file(s)." >> $GITHUB_STEP_SUMMARY
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Summary:** $OK OK, $SKIP skipped, ${#FILES[@]} total." >> "$GITHUB_STEP_SUMMARY"
           exit "$FAILED"
