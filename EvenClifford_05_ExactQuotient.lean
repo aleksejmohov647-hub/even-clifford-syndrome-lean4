@@ -2227,25 +2227,27 @@ private theorem canonicalizeSyndrome_id_of_isCanonical (m : Nat)
     rfl
 
 /-- Существование канонического представителя: всякая кососимметрическая матрица
-    `X : Mat (2 * m)` при `2 ≤ m` отличается от `repMatrix m (decodeBitSyndrome m X)`
-    (где `decodeBitSyndrome m X` каноничен по `decodeBitSyndrome_isCanonical`)
-    на элемент порождённой решётки `InGeneratedLattice m`. -/
+    `X : Mat (2 * m)` при `2 ≤ m` с неподвижным относительно `canonicalizeSyndrome m`
+    синдромом отличается от `repMatrix m (decodeBitSyndrome m X)` на элемент
+    порождённой решётки `InGeneratedLattice m`. -/
 theorem matSub_repMatrix_decode_in_generated (m : Nat) (hm : 2 ≤ m)
-    (X : Mat (2 * m)) (hX : IsSkew X) :
+    (X : Mat (2 * m)) (hX : IsSkew X)
+    (hcanon : canonicalizeSyndrome m (decodeBitSyndrome m X) =
+      decodeBitSyndrome m X) :
     InGeneratedLattice m (matSub X (repMatrix m (decodeBitSyndrome m X))) := by
   apply (decodeBitSyndrome_eq_iff_coset m hm X
     (repMatrix m (decodeBitSyndrome m X)) hX
     (isSkew_repMatrix m (decodeBitSyndrome m X))).mp
   rw [decodeBitSyndrome_repMatrix m (decodeBitSyndrome m X)]
-  exact (canonicalizeSyndrome_id_of_isCanonical m
-    (decodeBitSyndrome_isCanonical m X)).symm
+  exact hcanon.symm
 
 /-- Единственность канонического представителя: если разность двух матриц
     `repMatrix m b₁` и `repMatrix m b₂` для канонических синдромов `b₁, b₂`
     принадлежит `InGeneratedLattice m` при `2 ≤ m`, то `b₁ = b₂`. -/
 theorem repMatrix_coset_unique (m : Nat) (hm : 2 ≤ m)
     {b₁ b₂ : BitSyndrome m}
-    (hb₁ : IsCanonical m b₁) (hb₂ : IsCanonical m b₂)
+    (hb₁ : canonicalizeSyndrome m b₁ = b₁)
+    (hb₂ : canonicalizeSyndrome m b₂ = b₂)
     (hGen : InGeneratedLattice m (matSub (repMatrix m b₁) (repMatrix m b₂))) :
     b₁ = b₂ := by
   have hdec : decodeBitSyndrome m (repMatrix m b₁) =
@@ -2254,9 +2256,7 @@ theorem repMatrix_coset_unique (m : Nat) (hm : 2 ≤ m)
       (repMatrix m b₁) (repMatrix m b₂)
       (isSkew_repMatrix m b₁) (isSkew_repMatrix m b₂)).mpr hGen
   rw [decodeBitSyndrome_repMatrix m b₁, decodeBitSyndrome_repMatrix m b₂,
-      canonicalizeSyndrome_id_of_isCanonical m hb₁,
-      canonicalizeSyndrome_id_of_isCanonical m hb₂] at hdec
+      hb₁, hb₂] at hdec
   exact hdec
 
 end EvenClifford05ExactQuotient
-
