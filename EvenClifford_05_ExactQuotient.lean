@@ -2339,5 +2339,89 @@ theorem repMatrix_coset_iff_eq_of_isCanonical (m : Nat) (hm : 2 ≤ m)
     rw [hz]
     exact matZero_in_generated m hm
 
-end AuditModule3
+section AuditModule4
+
+/-- Упаковка значений `f i j` для фиксированного столбца `j < m`
+    и строк `i = 0, ..., k - 1` (при `k ≤ j`). -/
+def packTriCol (m : Nat) (f : Fin m → Fin m → Bool)
+    (j : Nat) (hj : j < m) : (k : Nat) → k ≤ j → List Bool
+  | 0, _ => []
+  | k + 1, hk =>
+    packTriCol m f j hj k (Nat.le_of_succ_le hk) ++
+      [f ⟨k, Nat.lt_of_lt_of_le hk hj⟩ ⟨j, hj⟩]
+
+/-- Упаковка строго верхнего треугольника `0 ≤ i < j < r` (при `r ≤ m`). -/
+def packTri (m : Nat) (f : Fin m → Fin m → Bool) :
+    (r : Nat) → r ≤ m → List Bool
+  | 0, _ => []
+  | r + 1, hr =>
+    packTri m f r (Nat.le_of_succ_le hr) ++
+      packTriCol m f r (Nat.lt_of_succ_le hr) r (Nat.le_refl r)
+
+/-- Упаковка первых `r` координат вектора `g : Fin m → Bool` (при `r ≤ m`). -/
+def packVec (m : Nat) (g : Fin m → Bool) :
+    (r : Nat) → r ≤ m → List Bool
+  | 0, _ => []
+  | r + 1, hr =>
+    packVec m g r (Nat.le_of_succ_le hr) ++ [g ⟨r, Nat.lt_of_succ_le hr⟩]
+
+/-- Длина столбца `packTriCol m f j hj k hk` равна `k`. -/
+theorem length_packTriCol (m : Nat) (f : Fin m → Fin m → Bool)
+    (j : Nat) (hj : j < m) :
+    ∀ (k : Nat) (hk : k ≤ j), (packTriCol m f j hj k hk).length = k
+  | 0, _ => rfl
+  | k + 1, hk => by
+    simp only [packTriCol, List.length_append, List.length_singleton,
+      length_packTriCol m f j hj k (Nat.le_of_succ_le hk)]
+
+/-- Длина треугольника `packTri m f r hr` равна `r * (r - 1) / 2`. -/
+theorem length_packTri (m : Nat) (f : Fin m → Fin m → Bool) :
+    ∀ (r : Nat) (hr : r ≤ m), (packTri m f r hr).length = r * (r - 1) / 2
+  | 0, _ => rfl
+  | r + 1, hr => by
+    simp only [packTri, List.length_append,
+      length_packTri m f r (Nat.le_of_succ_le hr),
+      length_packTriCol m f r (Nat.lt_of_succ_le hr) r (Nat.le_refl r),
+      Nat.add_sub_cancel]
+    have h0 := two_mul_tri_eq_mul_pred r
+    have h1 := two_mul_tri_eq_mul_pred (r + 1)
+    rw [Nat.add_sub_cancel] at h1
+    have hstep : (r + 1) * r = r * (r - 1) + 2 * r := by
+      cases r with
+      | zero => rfl
+      | succ s =>
+        rw [Nat.add_sub_cancel]
+        omega
+    omega
+
+/-- Длина вектора `packVec m g r hr` равна `r`. -/
+theorem length_packVec (m : Nat) (g : Fin m → Bool) :
+    ∀ (r : Nat) (hr : r ≤ m), (packVec m g r hr).length = r
+  | 0, _ => rfl
+  | r + 1, hr => by
+    simp only [packVec, List.length_append, List.length_singleton,
+      length_packVec m g r (Nat.le_of_succ_le hr)]
+
+/-- Плоская битовая запись синдрома `b : BitSyndrome m`. -/
+def packBitSyndrome (m : Nat) (b : BitSyndrome m) : List Bool :=
+  packTri m b.pairUpper m (Nat.le_refl m) ++
+    packTri m b.pairCross m (Nat.le_refl m) ++
+    packVec m b.antiBit m (Nat.le_refl m) ++
+    [b.tauBit]
+
+/-- Точная длина плоской битовой записи синдрома равна `quotientIndexLog2 m`.
+    Примечание: формальное равенство длин действует при всех `m : Nat`,
+    однако независимым битом `tauBit` является лишь при `1 ≤ m`
+    (при `m = 0` предикат `IsCanonicalSyndrome` фиксирует `tauBit = false`),
+    а решёточная интерпретация смежных классов действует при `2 ≤ m`. -/
+theorem length_packBitSyndrome (m : Nat) (b : BitSyndrome m) :
+    (packBitSyndrome m b).length = quotientIndexLog2 m := by
+  simp only [packBitSyndrome, List.length_append, List.length_singleton,
+    length_packTri m b.pairUpper m (Nat.le_refl m),
+    length_packTri m b.pairCross m (Nat.le_refl m),
+    length_packVec m b.antiBit m (Nat.le_refl m)]
+  exact bitSyndrome_slot_count_eq_quotientIndexLog2 m
+
+end AuditModule4
+
 
