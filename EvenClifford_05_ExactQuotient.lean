@@ -2204,6 +2204,59 @@ theorem decodeBitSyndrome_repMatrix (m : Nat) (b : BitSyndrome m) :
     dsimp only [decodeBitSyndrome, canonicalizeSyndrome]
     rw [ite_eq_left hm, ite_eq_left hm, htau, ite_eq_left hm]
     cases b.tauBit <;> simp [boolToInt] <;> omega
+/-- На каноническом битовом синдроме нормализация `canonicalizeSyndrome m`
+    действует тождественно. -/
+private theorem canonicalizeSyndrome_id_of_isCanonical (m : Nat)
+    {b : BitSyndrome m} (hb : IsCanonical m b) :
+    canonicalizeSyndrome m b = b := by
+  apply eq_of_not_canonicalDiff (isCanonical_canonicalizeSyndrome m b) hb
+  intro hdiff
+  rcases hdiff with ⟨u, v, huv, hne⟩ | ⟨u, v, huv, hne⟩ | ⟨u, hne⟩ | ⟨hm, hne⟩
+  · apply hne
+    dsimp only [canonicalizeSyndrome]
+    rw [ite_eq_left huv]
+    rfl
+  · apply hne
+    dsimp only [canonicalizeSyndrome]
+    rw [ite_eq_left huv]
+    rfl
+  · exact hne rfl
+  · apply hne
+    dsimp only [canonicalizeSyndrome]
+    rw [ite_eq_left hm]
+    rfl
+
+/-- Существование канонического представителя: всякая кососимметрическая матрица
+    `X : Mat (2 * m)` при `2 ≤ m` отличается от `repMatrix m (decodeBitSyndrome m X)`
+    (где `decodeBitSyndrome m X` каноничен по `decodeBitSyndrome_isCanonical`)
+    на элемент порождённой решётки `InGeneratedLattice m`. -/
+theorem matSub_repMatrix_decode_in_generated (m : Nat) (hm : 2 ≤ m)
+    (X : Mat (2 * m)) (hX : IsSkew X) :
+    InGeneratedLattice m (matSub X (repMatrix m (decodeBitSyndrome m X))) := by
+  apply (decodeBitSyndrome_eq_iff_coset m hm X
+    (repMatrix m (decodeBitSyndrome m X)) hX
+    (isSkew_repMatrix m (decodeBitSyndrome m X))).mp
+  rw [decodeBitSyndrome_repMatrix m (decodeBitSyndrome m X)]
+  exact (canonicalizeSyndrome_id_of_isCanonical m
+    (decodeBitSyndrome_isCanonical m X)).symm
+
+/-- Единственность канонического представителя: если разность двух матриц
+    `repMatrix m b₁` и `repMatrix m b₂` для канонических синдромов `b₁, b₂`
+    принадлежит `InGeneratedLattice m` при `2 ≤ m`, то `b₁ = b₂`. -/
+theorem repMatrix_coset_unique (m : Nat) (hm : 2 ≤ m)
+    {b₁ b₂ : BitSyndrome m}
+    (hb₁ : IsCanonical m b₁) (hb₂ : IsCanonical m b₂)
+    (hGen : InGeneratedLattice m (matSub (repMatrix m b₁) (repMatrix m b₂))) :
+    b₁ = b₂ := by
+  have hdec : decodeBitSyndrome m (repMatrix m b₁) =
+      decodeBitSyndrome m (repMatrix m b₂) :=
+    (decodeBitSyndrome_eq_iff_coset m hm
+      (repMatrix m b₁) (repMatrix m b₂)
+      (isSkew_repMatrix m b₁) (isSkew_repMatrix m b₂)).mpr hGen
+  rw [decodeBitSyndrome_repMatrix m b₁, decodeBitSyndrome_repMatrix m b₂,
+      canonicalizeSyndrome_id_of_isCanonical m hb₁,
+      canonicalizeSyndrome_id_of_isCanonical m hb₂] at hdec
+  exact hdec
 
 end EvenClifford05ExactQuotient
 
