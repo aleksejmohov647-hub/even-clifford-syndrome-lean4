@@ -2022,7 +2022,150 @@ theorem decodeBitSyndrome_eq_iff_coset (m : Nat) (hm : 2 ≤ m)
         omega
       rw [hmod]
 
+/-- Для кососимметрических матриц `X, Y : Mat (2 * m)` при `2 ≤ m` равенство
+    декодированных битовых синдромов равносильно принадлежности разности
+    `matSub X Y` порождённой решётке `InGeneratedLattice m`. -/
+theorem decodeBitSyndrome_eq_iff_coset (m : Nat) (hm : 2 ≤ m)
+    (X Y : Mat (2 * m)) (hX : IsSkew X) (hY : IsSkew Y) :
+    decodeBitSyndrome m X = decodeBitSyndrome m Y ↔
+    InGeneratedLattice m (matSub X Y) := by
+  have hboolInj : ∀ a b : Bool, boolToInt a = boolToInt b → a = b := by
+    intro a b hab
+    cases a <;> cases b <;> first | rfl | cases hab
+  have hmatchX := decodeBitSyndrome_matches_syndromeOf m X
+  have hmatchY := decodeBitSyndrome_matches_syndromeOf m Y
+  constructor
+  · intro hdec
+    have hD : IsSkew (matSub X Y) := isSkew_matSub X Y hX hY
+    have hOff : InGeneratedLattice m
+        (sumMat m m (fun v => sumMat m v (fun u => offdiagBlock m (matSub X Y) u v))) := by
+      apply sumMat_in_generated m hm m
+      intro v hvm
+      apply sumMat_in_generated m hm v
+      intro u huv
+      have hum : u < m := by omega
+      let fu : Fin m := ⟨u, hum⟩
+      let fv : Fin m := ⟨v, hvm⟩
+      have hU : (syndromeOf m X).pairDiff ⟨u, by omega⟩ ⟨v, by omega⟩ =
+          (syndromeOf m Y).pairDiff ⟨u, by omega⟩ ⟨v, by omega⟩ := by
+        rw [← hmatchX.1 fu fv huv, ← hmatchY.1 fu fv huv, hdec]
+      have hC : (syndromeOf m X).pairDiff ⟨u, by omega⟩ (comp ⟨v, by omega⟩) =
+          (syndromeOf m Y).pairDiff ⟨u, by omega⟩ (comp ⟨v, by omega⟩) := by
+        rw [← hmatchX.2.1 fu fv huv, ← hmatchY.2.1 fu fv huv, hdec]
+      dsimp only [syndromeOf] at hU hC
+      rw [comp_comp] at hC
+      exact offdiagBlock_in_generated m (matSub X Y) u v huv hvm
+        (by dsimp only [matSub]; omega)
+        (by dsimp only [matSub]; omega)
+    let d : Nat → Int := fun u =>
+      if hu : u < m then matSub X Y ⟨u, by omega⟩ (comp ⟨u, by omega⟩) else 0
+    let k : Nat → Int := fun u => d u / 2
+    have hAntiEven : ∀ u : Fin m,
+        matSub X Y ⟨u.val, by omega⟩ (comp ⟨u.val, by omega⟩) % 2 = 0 := by
+      intro u
+      have hA : (syndromeOf m X).antiMod2 ⟨u.val, by omega⟩ =
+          (syndromeOf m Y).antiMod2 ⟨u.val, by omega⟩ := by
+        rw [← hmatchX.2.2 u, ← hmatchY.2.2 u, hdec]
+      dsimp only [syndromeOf] at hA
+      dsimp only [matSub]
+      omega
+    have hd_eq : ∀ u, d u = 2 * k u := by
+      intro u
+      dsimp only [k, d]
+      by_cases hu : u < m
+      · rw [dite_eq_left hu]
+        have he := hAntiEven ⟨u, hu⟩
+        omega
+      · rw [dite_eq_right hu]
+        rfl
+    have htau_eq : tauM m (matSub X Y) = 2 * sumNat m k := by
+      unfold tauM
+      have hstep : ∀ r, r ≤ m →
+          sumNat r (fun u =>
+            if hu : u < 2 * m then matSub X Y ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0) =
+          2 * sumNat r k := by
+        intro r hr
+        induction r with
+        | zero => unfold sumNat; omega
+        | succ n ih =>
+          have hnm : n < m := by omega
+          simp only [sumNat]
+          rw [ih (by omega), dite_eq_left (by omega)]
+          have hcomp : (⟨2 * m - 1 - n, by omega⟩ : Fin (2 * m)) = comp ⟨n, by omega⟩ :=
+            Fin.ext (by dsimp [comp])
+          have hdn : matSub X Y ⟨n, by omega⟩ (comp ⟨n, by omega⟩) = 2 * k n := by
+            have h1 := hd_eq n
+            dsimp only [d] at h1
+            rw [dite_eq_left hnm] at h1
+            exact h1
+          rw [hcomp, hdn]
+          omega
+      exact hstep m (Nat.le_refl m)
+    have hTauEq : (syndromeOf m X).tauMod4 = (syndromeOf m Y).tauMod4 := by
+      rw [← tauMod4_decode_eq m X, ← tauMod4_decode_eq m Y, hdec]
+    have hTau4 : tauM m (matSub X Y) % 4 = 0 := by
+      rw [tauM_matSub m X Y]
+      dsimp only [syndromeOf] at hTauEq
+      omega
+    have hk_sum_even : sumNat m k % 2 = 0 := by omega
+    have hAnti : InGeneratedLattice m (antidiagSum m d m) := by
+      have hmat : antidiagSum m d m = antidiagSum m (fun u => 2 * k u) m :=
+        congrArg (fun f => antidiagSum m f m) (funext hd_eq)
+      rw [hmat]
+      exact even_antidiag_sum_in_generated m hm k hk_sum_even
+    rw [← reconstructFromBlocks_eq_self m (matSub X Y) hD]
+    exact InGeneratedLattice.add hOff hAnti
+  · intro hGen
+    have hsyn : syndromeOf m X = syndromeOf m Y :=
+      (coset_eq_iff_syndromeOf_eq m hm X Y hX hY).mp hGen
+    have hpair : ∀ x y : Fin (2 * m),
+        (syndromeOf m X).pairDiff x y = (syndromeOf m Y).pairDiff x y :=
+      fun x y => congrFun (congrFun (congrArg SyndromeData.pairDiff hsyn) x) y
+    have hanti : ∀ u : Fin (2 * m),
+        (syndromeOf m X).antiMod2 u = (syndromeOf m Y).antiMod2 u :=
+      fun u => congrFun (congrArg SyndromeData.antiMod2 hsyn) u
+    have htau : (syndromeOf m X).tauMod4 = (syndromeOf m Y).tauMod4 :=
+      congrArg SyndromeData.tauMod4 hsyn
+    apply eq_of_not_canonicalDiff
+      (decodeBitSyndrome_isCanonical m X)
+      (decodeBitSyndrome_isCanonical m Y)
+    intro hdiff
+    rcases hdiff with ⟨u, v, huv, hne⟩ | ⟨u, v, huv, hne⟩ | ⟨u, hne⟩ | ⟨_, hne⟩
+    · apply hne
+      apply hboolInj
+      rw [hmatchX.1 u v huv, hmatchY.1 u v huv]
+      exact hpair ⟨u.val, by omega⟩ ⟨v.val, by omega⟩
+    · apply hne
+      apply hboolInj
+      rw [hmatchX.2.1 u v huv, hmatchY.2.1 u v huv]
+      exact hpair ⟨u.val, by omega⟩ (comp ⟨v.val, by omega⟩)
+    · apply hne
+      apply hboolInj
+      rw [hmatchX.2.2 u, hmatchY.2.2 u]
+      exact hanti ⟨u.val, by omega⟩
+    · apply hne
+      have hanti_eq : ∀ k : Fin m,
+          (decodeBitSyndrome m X).antiBit k = (decodeBitSyndrome m Y).antiBit k := by
+        intro k
+        apply hboolInj
+        rw [hmatchX.2.2 k, hmatchY.2.2 k]
+        exact hanti ⟨k.val, by omega⟩
+      have hap : antiParitySum m X = antiParitySum m Y := by
+        rw [← sum_antiBit_decode_eq_antiParitySum m X,
+            ← sum_antiBit_decode_eq_antiParitySum m Y]
+        exact sumNat_congr_lt m _ _ (fun k hk => by
+          rw [dite_eq_left hk, dite_eq_left hk, hanti_eq ⟨k, hk⟩])
+      dsimp only [syndromeOf] at htau
+      dsimp only [decodeBitSyndrome]
+      have hpos : 0 < m := by omega
+      rw [ite_eq_left hpos, ite_eq_left hpos, hap]
+      have hmod : (tauM m X - antiParitySum m Y) % 4 =
+          (tauM m Y - antiParitySum m Y) % 4 := by
+        omega
+      rw [hmod]
+
 end EvenClifford05ExactQuotient
+
 
 
 
