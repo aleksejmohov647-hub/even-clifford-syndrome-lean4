@@ -2588,5 +2588,120 @@ theorem packTri_full_eq_iff (m : Nat) (f₁ f₂ : Fin m → Fin m → Bool) :
   · intro h i j hij hjr
     exact h ⟨i, Nat.lt_trans hij hjr⟩ ⟨j, hjr⟩ hij
 
-end AuditModule5
+section AuditModule6
+
+/-- Внутренняя идемпотентность `canonicalizeSyndrome m`: не зависит от
+    внешних имён лемм в файле и работает как для пропозиционального, так и
+    для булева ветвления в полях `BitSyndrome m`. -/
+private theorem canonicalizeSyndrome_idem_local (m : Nat) (b : BitSyndrome m) :
+    canonicalizeSyndrome m (canonicalizeSyndrome m b) =
+      canonicalizeSyndrome m b := by
+  cases b
+  simp only [canonicalizeSyndrome]
+  congr 1
+  · funext i j
+    split <;> simp_all
+  · funext i j
+    split <;> simp_all
+  · split <;> simp_all
+
+/-- Равенство плоских битовых записей `packBitSyndrome m b₁ = packBitSyndrome m b₂`
+    равносильно покомпонентному совпадению всех независимых битовых слотов:
+    `pairUpper` и `pairCross` при `i.val < j.val`, `antiBit` при всех `i : Fin m`
+    и `tauBit`. -/
+theorem packBitSyndrome_eq_iff (m : Nat) (b₁ b₂ : BitSyndrome m) :
+    packBitSyndrome m b₁ = packBitSyndrome m b₂ ↔
+      (∀ i j : Fin m, i.val < j.val → b₁.pairUpper i j = b₂.pairUpper i j) ∧
+      (∀ i j : Fin m, i.val < j.val → b₁.pairCross i j = b₂.pairCross i j) ∧
+      (∀ i : Fin m, b₁.antiBit i = b₂.antiBit i) ∧
+      b₁.tauBit = b₂.tauBit := by
+  unfold packBitSyndrome
+  constructor
+  · intro h
+    have hlen123 :
+        (packTri m b₁.pairUpper m (Nat.le_refl m) ++
+          packTri m b₁.pairCross m (Nat.le_refl m) ++
+          packVec m b₁.antiBit m (Nat.le_refl m)).length =
+        (packTri m b₂.pairUpper m (Nat.le_refl m) ++
+          packTri m b₂.pairCross m (Nat.le_refl m) ++
+          packVec m b₂.antiBit m (Nat.le_refl m)).length := by
+      simp only [List.length_append, length_packTri, length_packVec]
+    obtain ⟨h123, htauList⟩ := append_eq_of_length_eq hlen123 h
+    simp only [List.cons.injEq, and_true] at htauList
+    have hlen12 :
+        (packTri m b₁.pairUpper m (Nat.le_refl m) ++
+          packTri m b₁.pairCross m (Nat.le_refl m)).length =
+        (packTri m b₂.pairUpper m (Nat.le_refl m) ++
+          packTri m b₂.pairCross m (Nat.le_refl m)).length := by
+      simp only [List.length_append, length_packTri]
+    obtain ⟨h12, hantiList⟩ := append_eq_of_length_eq hlen12 h123
+    have hlen1 :
+        (packTri m b₁.pairUpper m (Nat.le_refl m)).length =
+        (packTri m b₂.pairUpper m (Nat.le_refl m)).length := by
+      rw [length_packTri, length_packTri]
+    obtain ⟨hupList, hcrList⟩ := append_eq_of_length_eq hlen1 h12
+    exact ⟨(packTri_full_eq_iff m b₁.pairUpper b₂.pairUpper).mp hupList,
+      (packTri_full_eq_iff m b₁.pairCross b₂.pairCross).mp hcrList,
+      (packVec_full_eq_iff m b₁.antiBit b₂.antiBit).mp hantiList,
+      htauList⟩
+  · rintro ⟨hup, hcr, hanti, htau⟩
+    rw [(packTri_full_eq_iff m b₁.pairUpper b₂.pairUpper).mpr hup,
+      (packTri_full_eq_iff m b₁.pairCross b₂.pairCross).mpr hcr,
+      (packVec_full_eq_iff m b₁.antiBit b₂.antiBit).mpr hanti,
+      htau]
+
+/-- На неподвижных точках `canonicalizeSyndrome m` плоская битовая упаковка
+    `packBitSyndrome m` инъективна: равенство битовых строк длины
+    `quotientIndexLog2 m` равносильно равенству структур `b₁ = b₂`. -/
+theorem packBitSyndrome_eq_iff_of_fixed (m : Nat)
+    {b₁ b₂ : BitSyndrome m}
+    (hcan₁ : canonicalizeSyndrome m b₁ = b₁)
+    (hcan₂ : canonicalizeSyndrome m b₂ = b₂) :
+    packBitSyndrome m b₁ = packBitSyndrome m b₂ ↔ b₁ = b₂ := by
+  constructor
+  · intro hpack
+    obtain ⟨hup, hcr, hanti, htau⟩ := (packBitSyndrome_eq_iff m b₁ b₂).mp hpack
+    rw [← hcan₁, ← hcan₂]
+    cases b₁
+    cases b₂
+    simp only [canonicalizeSyndrome]
+    congr 1
+    · funext i j
+      split <;> first | rfl | exact hup i j (by assumption) | exact hup i j (of_decide_eq_true (by assumption))
+    · funext i j
+      split <;> first | rfl | exact hcr i j (by assumption) | exact hcr i j (of_decide_eq_true (by assumption))
+    · funext i
+      exact hanti i
+    · split <;> first | rfl | exact htau
+  · intro heq
+    rw [heq]
+
+/-- Вариант инъективности `packBitSyndrome m` для предикативной формы
+    `IsCanonicalSyndrome m`. -/
+theorem packBitSyndrome_eq_iff_of_isCanonical (m : Nat)
+    {b₁ b₂ : BitSyndrome m}
+    (hc₁ : IsCanonicalSyndrome m b₁)
+    (hc₂ : IsCanonicalSyndrome m b₂) :
+    packBitSyndrome m b₁ = packBitSyndrome m b₂ ↔ b₁ = b₂ :=
+  packBitSyndrome_eq_iff_of_fixed m
+    (canonicalizeSyndrome_eq_self hc₁)
+    (canonicalizeSyndrome_eq_self hc₂)
+
+/-- Итоговая связка смежных классов и битовых строк при `2 ≤ m`:
+    две матрицы `repMatrix m b₁` и `repMatrix m b₂` лежат в одном смежном классе
+    по порождённой решётке тогда и только тогда, когда совпадают битовые строки
+    длины `quotientIndexLog2 m` их нормализованных синдромов. -/
+theorem coset_iff_packBitSyndrome_canonicalize_eq (m : Nat) (hm : 2 ≤ m)
+    (b₁ b₂ : BitSyndrome m) :
+    InGeneratedLattice m
+      (EvenClifford05ExactQuotient.matSub (repMatrix m b₁) (repMatrix m b₂)) ↔
+    packBitSyndrome m (canonicalizeSyndrome m b₁) =
+      packBitSyndrome m (canonicalizeSyndrome m b₂) := by
+  rw [repMatrix_coset_iff_canonicalize_eq m hm b₁ b₂,
+    ← packBitSyndrome_eq_iff_of_fixed m
+      (canonicalizeSyndrome_idem_local m b₁)
+      (canonicalizeSyndrome_idem_local m b₂)]
+
+end AuditModule6
+
 
