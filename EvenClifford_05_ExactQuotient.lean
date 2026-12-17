@@ -694,3 +694,132 @@ theorem reconstructFromBlocks_eq_self (m : Nat) (X : Mat (2 * m)) (hSkew : IsSke
   by_cases heq : pairRep m i = pairRep m j
   · rw [ite_eq_right (fun hne => hne heq), ite_eq_left heq, Int.zero_add]
   · rw [ite_eq_left heq, ite_eq_right heq, Int.add_zero]
+
+/-- Из разложения `InLatticeInv m X` вытекают кососимметричность `X`,
+    одинаковая чётность пар `(x, y)` и `(comp x, comp y)`,
+    чётность антидиагональных элементов и делимость `tauM m X` на `4`. -/
+theorem latticeInv_coords (m : Nat) (X : Mat (2 * m))
+    (hInv : InLatticeInv m X) :
+    IsSkew X ∧
+    (∀ x y : Fin (2 * m), (X x y - X (comp x) (comp y)) % 2 = 0) ∧
+    (∀ u : Fin (2 * m), X u (comp u) % 2 = 0) ∧
+    tauM m X % 4 = 0 := by
+  have hTau : tauM m X % 4 = 0 := tauMod4M_of_inLatticeInv m X hInv
+  rcases hInv with ⟨Xp, Xm, hdecomp, hSkewP, hSkewM, hParP, hParM, hEvenM, _⟩
+  refine ⟨fun i j => ?_, fun x y => ?_, fun u => ?_, hTau⟩
+  · rw [hdecomp j i, hdecomp i j, hSkewP i j, hSkewM i j]
+    omega
+  · have hp := hParP x y
+    have hm := hParM x y
+    rw [hdecomp x y, hdecomp (comp x) (comp y), hp, hm]
+    omega
+  · have hp := hParP u (comp u)
+    have hs := hSkewP u (comp u)
+    rw [comp_comp u, Int.one_mul] at hp
+    have hXp0 : Xp u (comp u) = 0 := by omega
+    have hm := hEvenM u
+    rw [hdecomp u (comp u), hXp0]
+    omega
+
+/-- Глобальная эквивалентность: при `m ≥ 2` матрица `X : Mat (2 * m)` принадлежит
+    порождённой решётке Ли `InGeneratedLattice m` тогда и только тогда, когда
+    она удовлетворяет координатному инварианту `InLatticeInv m`. -/
+theorem inGeneratedLattice_iff_inLatticeInv (m : Nat) (hm : 2 ≤ m) (X : Mat (2 * m)) :
+    InGeneratedLattice m X ↔ InLatticeInv m X := by
+  refine ⟨fun hG => inGeneratedLattice_subset_inv m hG, fun hInv => ?_⟩
+  rcases latticeInv_coords m X hInv with ⟨hSkew, hPair, hAntiEven, hTau4⟩
+  have hOff : InGeneratedLattice m
+      (sumMat m m (fun v => sumMat m v (fun u => offdiagBlock m X u v))) := by
+    apply sumMat_in_generated m hm m
+    intro v hvm
+    apply sumMat_in_generated m hm v
+    intro u huv
+    exact offdiagBlock_in_generated m X u v huv hvm
+      (hPair ⟨u, by omega⟩ ⟨v, by omega⟩)
+      (hPair ⟨u, by omega⟩ (comp ⟨v, by omega⟩))
+  let d : Nat → Int := fun u =>
+    if hu : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) else 0
+  let k : Nat → Int := fun u => d u / 2
+  have hd_eq : ∀ u, d u = 2 * k u := by
+    intro u
+    dsimp only [k, d]
+    by_cases hu : u < m
+    · rw [dite_eq_left hu]
+      have he := hAntiEven ⟨u, by omega⟩
+      omega
+    · rw [dite_eq_right hu]
+      omega
+  have htau_eq : tauM m X = 2 * sumNat m k := by
+    unfold tauM
+    have hstep : ∀ r, r ≤ m →
+        sumNat r (fun u => if hu : u < 2 * m then X ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0) =
+        2 * sumNat r k := by
+      intro r hr
+      induction r with
+      | zero => unfold sumNat; omega
+      | succ n ih =>
+        have hnm : n < m := by omega
+        simp only [sumNat]
+        rw [ih (by omega), dite_eq_left (by omega)]
+        have hcomp : (⟨2 * m - 1 - n, by omega⟩ : Fin (2 * m)) = comp ⟨n, by omega⟩ :=
+          Fin.ext (by dsimp [comp]; omega)
+        have hdn : X ⟨n, by omega⟩ (comp ⟨n, by omega⟩) = 2 * k n := by
+          have h1 := hd_eq n
+          dsimp only [d] at h1
+          rw [dite_eq_left hnm] at h1
+          exact h1
+        rw [hcomp, hdn]
+        omega
+    exact hstep m (Nat.le_refl m)
+  have hk_sum_even : sumNat m k % 2 = 0 := by omega
+  have hAnti : InGeneratedLattice m (antidiagSum m d m) := by
+    have hmat : antidiagSum m d m = antidiagSum m (fun u => 2 * k u) m :=
+      congrArg (fun f => antidiagSum m f m) (funext hd_eq)
+    rw [hmat]
+    exact even_antidiag_sum_in_generated m hm k hk_sum_even
+  rw [← reconstructFromBlocks_eq_self m X hSkew]
+  exact InGeneratedLattice.add hOff hAnti
+
+/-- Следствие: при `m ≥ 2` для любой кососимметрической матрицы `X : Mat (2 * m)`
+    матрица `4 * X` принадлежит `InGeneratedLattice m`. -/
+theorem four_skew_in_generated (m : Nat) (hm : 2 ≤ m) (X : Mat (2 * m))
+    (hSkew : IsSkew X) :
+    InGeneratedLattice m (matSmul 4 X) := by
+  refine (inGeneratedLattice_iff_inLatticeInv m hm (matSmul 4 X)).mpr ?_
+  let Xp : Mat (2 * m) := fun i j => 2 * (X i j + X (comp i) (comp j))
+  let Xm : Mat (2 * m) := fun i j => 2 * (X i j - X (comp i) (comp j))
+  have hXm_anti : ∀ u : Fin (2 * m), Xm u (comp u) = 4 * X u (comp u) := by
+    intro u
+    dsimp only [Xm]
+    rw [comp_comp u]
+    have hs := hSkew u (comp u)
+    omega
+  have hmod4 : ∀ M : Mat (2 * m),
+      (∀ u : Fin (2 * m), M u (comp u) % 4 = 0) → TauMod4M m M := by
+    intro M hM
+    unfold TauMod4M tauM
+    have hstep : ∀ r, r ≤ m →
+        sumNat r (fun u => if hu : u < 2 * m then
+          M ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0) % 4 = 0 := by
+      intro r hr
+      induction r with
+      | zero => unfold sumNat; omega
+      | succ n ih =>
+        simp only [sumNat]
+        rw [dite_eq_left (by omega)]
+        have hcomp : (⟨2 * m - 1 - n, by omega⟩ : Fin (2 * m)) = comp ⟨n, by omega⟩ :=
+          Fin.ext (by dsimp [comp]; omega)
+        rw [hcomp]
+        have hn := hM ⟨n, by omega⟩
+        have hprev := ih (by omega)
+        omega
+    exact hstep m (Nat.le_refl m)
+  refine ⟨Xp, Xm, fun i j => ?_, fun i j => ?_, fun i j => ?_,
+    fun i j => ?_, fun i j => ?_, fun u => ?_, ?_⟩
+  · dsimp only [Xp, Xm, matSmul]; omega
+  · dsimp only [Xp]; rw [hSkew i j, hSkew (comp i) (comp j)]; omega
+  · dsimp only [Xm]; rw [hSkew i j, hSkew (comp i) (comp j)]; omega
+  · dsimp only [Xp]; rw [comp_comp i, comp_comp j]; omega
+  · dsimp only [Xm]; rw [comp_comp i, comp_comp j]; omega
+  · rw [hXm_anti u]; omega
+  · exact hmod4 Xm (fun u => by rw [hXm_anti u]; omega)
