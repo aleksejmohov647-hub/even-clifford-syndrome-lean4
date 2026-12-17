@@ -1033,4 +1033,56 @@ theorem coset_eq_iff_syndromeOf_eq (m : Nat) (hm : 2 ≤ m) (X Y : Mat (2 * m))
     simp
   exact hExt (syndromeOf m X) (syndromeOf m Y)
 
+/-- Независимые двоичные координаты смежного класса для `Mat (2 * m)`:
+    * `pairUpper u v` (читается при `u.val < v.val`): `m * (m - 1) / 2` битов
+      на орбитах `{(u, v), (comp u, comp v)}`;
+    * `pairCross u v` (читается при `u.val < v.val`): `m * (m - 1) / 2` битов
+      на орбитах `{(u, comp v), (comp u, v)}`;
+    * `antiBit u` (`u : Fin m`): `m` битов чётности антидиагонали `X u (comp u) % 2`;
+    * `tauBit`: `1` дополнительный бит, сдвигающий `tauM m X` на `2` (меняет вычет `mod 4`,
+      не меняя чётность ни одной антидиагональной координаты).
+    Суммарное число независимых битов равно `m * (m - 1) + m + 1 = quotientIndexLog2 m`. -/
+structure BitSyndrome (m : Nat) where
+  pairUpper : Fin m → Fin m → Bool
+  pairCross : Fin m → Fin m → Bool
+  antiBit : Fin m → Bool
+  tauBit : Bool
+
+/-- Целочисленное кодирование булева бита (`false ↦ 0`, `true ↦ 1`). -/
+def boolToInt (b : Bool) : Int :=
+  if b then 1 else 0
+
+/-- Явная кососимметрическая матрица-представитель `witnessMatrix m b : Mat (2 * m)`
+    для произвольного набора независимых битов `b : BitSyndrome m`.
+    При `m ≥ 1` антидиагональная координата `u = 0` получает добавку `2 * boolToInt b.tauBit`,
+    которая сохраняет `X 0 (comp 0) % 2` и сдвигает `tauM m X` на `2`. -/
+def witnessMatrix (m : Nat) (b : BitSyndrome m) : Mat (2 * m) :=
+  fun i j =>
+    let iv := i.val
+    let jv := j.val
+    if hi : iv < m then
+      if hj : jv < m then
+        if iv < jv then boolToInt (b.pairUpper ⟨iv, hi⟩ ⟨jv, hj⟩)
+        else if jv < iv then -boolToInt (b.pairUpper ⟨jv, hj⟩ ⟨iv, hi⟩)
+        else 0
+      else
+        let j' := 2 * m - 1 - jv
+        have hj' : j' < m := by omega
+        if iv < j' then boolToInt (b.pairCross ⟨iv, hi⟩ ⟨j', hj'⟩)
+        else if j' < iv then -boolToInt (b.pairCross ⟨j', hj'⟩ ⟨iv, hi⟩)
+        else
+          boolToInt (b.antiBit ⟨iv, hi⟩) +
+            (if iv = 0 then 2 * boolToInt b.tauBit else 0)
+    else
+      let i' := 2 * m - 1 - iv
+      have hi' : i' < m := by omega
+      if hj : jv < m then
+        if jv < i' then boolToInt (b.pairCross ⟨jv, hj⟩ ⟨i', hi'⟩)
+        else if i' < jv then -boolToInt (b.pairCross ⟨i', hi'⟩ ⟨jv, hj⟩)
+        else
+          -(boolToInt (b.antiBit ⟨i', hi'⟩) +
+            (if i' = 0 then 2 * boolToInt b.tauBit else 0))
+      else 0
+
 end EvenClifford05ExactQuotient
+
