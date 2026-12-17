@@ -1852,4 +1852,33 @@ theorem tauMod4_decode_eq (m : Nat) (X : Mat (2 * m)) :
     subst hm0
     rfl
 
+/-- Согласованность `decodeBitSyndrome m X` с координатами `syndromeOf m X`
+    на орбитах `pairUpper`, `pairCross` (при `u.val < v.val`) и на антидиагонали. -/
+theorem decodeBitSyndrome_matches_syndromeOf (m : Nat) (X : Mat (2 * m)) :
+    (∀ u v : Fin m, u.val < v.val →
+      boolToInt ((decodeBitSyndrome m X).pairUpper u v) =
+        (syndromeOf m X).pairDiff ⟨u.val, by omega⟩ ⟨v.val, by omega⟩) ∧
+    (∀ u v : Fin m, u.val < v.val →
+      boolToInt ((decodeBitSyndrome m X).pairCross u v) =
+        (syndromeOf m X).pairDiff ⟨u.val, by omega⟩ (comp ⟨v.val, by omega⟩)) ∧
+    (∀ u : Fin m,
+      boolToInt ((decodeBitSyndrome m X).antiBit u) =
+        (syndromeOf m X).antiMod2 ⟨u.val, by omega⟩) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro u v huv
+    dsimp only [decodeBitSyndrome, syndromeOf]
+    rw [ite_eq_left huv]
+    exact boolToInt_isOddInt _
+  · intro u v huv
+    dsimp only [decodeBitSyndrome, syndromeOf]
+    rw [ite_eq_left huv]
+    exact boolToInt_isOddInt _
+  · intro u
+    dsimp only [decodeBitSyndrome, syndromeOf]
+    have hc : comp (⟨u.val, by omega⟩ : Fin (2 * m)) = ⟨2 * m - 1 - u.val, by omega⟩ :=
+      Fin.ext (by dsimp [comp])
+    rw [hc]
+    exact boolToInt_isOddInt _
+
 end EvenClifford05ExactQuotient
+
