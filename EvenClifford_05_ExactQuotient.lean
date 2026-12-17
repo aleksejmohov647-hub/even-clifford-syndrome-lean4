@@ -1821,22 +1821,18 @@ theorem tauMod4_decode_eq (m : Nat) (X : Mat (2 * m)) :
   rw [sum_antiBit_decode_eq_antiParitySum m X]
   dsimp only [syndromeOf, decodeBitSyndrome, boolToInt]
   by_cases hm : 0 < m
-  · simp only [hm, ite_true]
+  · rw [if_pos hm, if_pos hm]
     rcases tauM_sub_antiParitySum_mod4 m X with h0 | h2
     · have hbeq : ((tauM m X - antiParitySum m X) % 4 == 2) = false := by
         rw [h0]; decide
       rw [hbeq]
-      simp only [ite_false]
       omega
     · have hbeq : ((tauM m X - antiParitySum m X) % 4 == 2) = true := by
         rw [h2]; decide
       rw [hbeq]
-      simp only [ite_true]
       omega
-  · simp only [hm, ite_false]
-    have hm0 : m = 0 := by omega
+  · have hm0 : m = 0 := by omega
     subst hm0
-    unfold tauM antiParitySum sumNat
     rfl
 
 end EvenClifford05ExactQuotient
