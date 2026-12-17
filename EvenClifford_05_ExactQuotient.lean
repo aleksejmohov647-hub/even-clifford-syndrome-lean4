@@ -2243,4 +2243,29 @@ theorem repMatrix_coset_unique (m : Nat) (hm : 2 ≤ m)
       hb₁, hb₂] at hdec
   exact hdec
 
-end EvenClifford05ExactQuotient
+section AuditModule1
+
+/-- Явное совпадение локального `matSub` с базовым `EvenClifford01a.matSub`. -/
+theorem matSub_eq_base {n : Nat} (X Y : Mat n) :
+    EvenClifford05ExactQuotient.matSub X Y = EvenClifford01a.matSub X Y :=
+  rfl
+
+/-- Замкнутость `InGeneratedLattice m` относительно локального `matSub`. -/
+theorem matSub_local_in_generated (m : Nat) {A B : Mat (2 * m)}
+    (hA : InGeneratedLattice m A) (hB : InGeneratedLattice m B) :
+    InGeneratedLattice m (EvenClifford05ExactQuotient.matSub A B) := by
+  rw [matSub_eq_base]
+  exact matSub_in_generated m hA hB
+
+/-- Двусторонняя эквивалентность предиката `IsCanonicalSyndrome` и неподвижной точки
+    нормализатора `canonicalizeSyndrome`. -/
+theorem isCanonicalSyndrome_iff_canonicalize_eq_self (m : Nat) (b : BitSyndrome m) :
+    IsCanonicalSyndrome m b ↔ canonicalizeSyndrome m b = b := by
+  constructor
+  · exact canonicalizeSyndrome_eq_self
+  · intro heq
+    rw [← heq]
+    exact isCanonical_canonicalizeSyndrome m b
+
+end AuditModule1
+
