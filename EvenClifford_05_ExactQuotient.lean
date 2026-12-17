@@ -629,3 +629,68 @@ theorem offdiag_sum_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
     intro u hu
     rw [offdiagBlock_apply_skew m X hSkew u v hu hv i j, ite_eq_right]
     rintro (⟨hi, hj⟩ | ⟨hi, hj⟩) <;> omega
+
+/-- Антидиагональная сумма для кососимметрической `X` равна `X i j`
+    при `pairRep m i = pairRep m j` и `0` при `pairRep m i ≠ pairRep m j`. -/
+theorem antidiag_sum_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
+    (i j : Fin (2 * m)) :
+    antidiagSum m
+      (fun u => if hu : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) else 0) m i j =
+      if pairRep m i = pairRep m j then X i j else 0 := by
+  rw [antidiagSum_apply m _ m (Nat.le_refl m) i j]
+  have hdiag : ∀ x : Fin (2 * m), X x x = 0 := by
+    intro x
+    have hs := hSkew x x
+    omega
+  have hterm : ∀ u, u < m →
+      (if hu : u < m then
+        (if hu' : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) else 0) *
+          K ⟨u, by omega⟩ i j
+       else 0) =
+      if pairRep m i = u ∧ pairRep m j = u then X i j else 0 := by
+    intro u hu
+    rw [dite_eq_left hu, dite_eq_left hu]
+    let xu : Fin (2 * m) := ⟨u, by omega⟩
+    have hne : xu ≠ comp xu := (comp_ne_self (by omega : (2 * m) % 2 = 0) xu).symm
+    change X xu (comp xu) * F xu (comp xu) i j = _
+    rw [smul_F_apply_skew X hSkew xu (comp xu) i j hne]
+    have hpi := pairRep_eq_iff m i u hu
+    have hpj := pairRep_eq_iff m j u hu
+    by_cases hcond : pairRep m i = u ∧ pairRep m j = u
+    · rw [ite_eq_left hcond]
+      rcases hpi.mp hcond.1 with hi1 | hi2 <;> rcases hpj.mp hcond.2 with hj1 | hj2
+      · have hij : i = j := hi1.trans hj1.symm
+        rw [← hij, hdiag i]
+        split <;> rfl
+      · rw [ite_eq_left (Or.inl ⟨hi1.symm, hj2.symm⟩)]
+      · rw [ite_eq_left (Or.inr ⟨hi2.symm, hj1.symm⟩)]
+      · have hij : i = j := hi2.trans hj2.symm
+        rw [← hij, hdiag i]
+        split <;> rfl
+    · rw [ite_eq_right hcond, ite_eq_right]
+      rintro (⟨hi, hj⟩ | ⟨hi, hj⟩)
+      · exact hcond ⟨hpi.mpr (Or.inl hi.symm), hpj.mpr (Or.inr hj.symm)⟩
+      · exact hcond ⟨hpi.mpr (Or.inr hi.symm), hpj.mpr (Or.inl hj.symm)⟩
+  by_cases heq : pairRep m i = pairRep m j
+  · rw [ite_eq_left heq]
+    have hpi : pairRep m i < m := pairRep_lt m i
+    rw [sumNat_congr m _ _ hterm]
+    rw [sumNat_single m (pairRep m i) _ hpi]
+    · rw [ite_eq_left ⟨rfl, heq.symm⟩]
+    · intro u _ hne
+      rw [ite_eq_right (fun h => hne h.1.symm)]
+  · rw [ite_eq_right heq]
+    apply sumNat_eq_zero_of_all_zero
+    intro u hu
+    rw [hterm u hu, ite_eq_right (fun h => heq (h.1.trans h.2.symm))]
+
+/-- Для любой кососимметрической матрицы `X` сборка из блоков
+    восстанавливает `X` поэлементно. -/
+theorem reconstructFromBlocks_eq_self (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X) :
+    reconstructFromBlocks m X = X := by
+  funext i j
+  unfold reconstructFromBlocks matAdd
+  rw [offdiag_sum_apply_skew m X hSkew i j, antidiag_sum_apply_skew m X hSkew i j]
+  by_cases heq : pairRep m i = pairRep m j
+  · rw [ite_eq_right (fun hne => hne heq), ite_eq_left heq, Int.zero_add]
+  · rw [ite_eq_left heq, ite_eq_right heq, Int.add_zero]
