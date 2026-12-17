@@ -1750,7 +1750,6 @@ theorem tauM_sub_antiParitySum_mod4 (m : Nat) (X : Mat (2 * m)) :
         have hn : n < m := by omega
         have hn2 : n < 2 * m := by omega
         simp only [sumNat, hn, hn2, dite_true]
-        dsimp only
         have hprev := ih (by omega)
         omega
     exact hstep m (Nat.le_refl m)
@@ -1817,5 +1816,3 @@ theorem decodeBitSyndrome_isCanonical (m : Nat) (X : Mat (2 * m)) :
    fun hm => by dsimp only [decodeBitSyndrome]; exact ite_eq_right (by omega)⟩
 
 end EvenClifford05ExactQuotient
-
-
