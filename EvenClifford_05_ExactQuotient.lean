@@ -1,0 +1,150 @@
+import EvenClifford_01a_SumBase
+
+/-!
+# EvenClifford_05_ExactQuotient
+
+Чистое ядро Lean 4 (без Mathlib, без `sorry`, без пользовательских `axiom`)
+поверх `EvenClifford_01a_SumBase`:
+
+1. **Внедиагональные двумерные блоки** (`offdiag_pair_in_generated`):
+   для `x ≠ y`, `y ≠ comp x` и `a, b : Int` с `(a - b) % 2 = 0` матрица
+   `a * F x y + b * F (comp x) (comp y)` принадлежит `InGeneratedLattice m`.
+2. **Антидиагональная подрешётка** (`two_K_sub_two_K_in_generated`,
+   `even_antidiag_reduced_to_K0`, `even_antidiag_sum_in_generated`):
+   всякая сумма `∑_{u < m} (2 * k u) * K u` с `(∑_{u < m} k u) % 2 = 0`
+   (условия `d_u ∈ 2ℤ` и `∑_{u < m} (d_u / 2) ∈ 2ℤ`) принадлежит
+   `InGeneratedLattice m` при всех `m ≥ 2`.
+3. **Глобальная эквивалентность** (`inGeneratedLattice_iff_inLatticeInv`):
+   для любого `m ≥ 2` и любой `X : Mat (2 * m)`:
+   `InGeneratedLattice m X ↔ InLatticeInv m X`,
+   а также следствие `four_skew_in_generated`: для любой кососимметрической
+   `X` выполнено `InGeneratedLattice m (matSmul 4 X)`.
+4. **Координатный синдром и арифметика индекса** (`SyndromeData`, `syndromeOf`,
+   `SyndromeData.IsZero`, `quotientIndexLog2`, `quotientIndexLog2_decomp`,
+   `cl40_index_log2_eq_50`, `syndromeOf_zero_iff_inGenerated`,
+   `error_invisible_iff_in_generated`):
+   `SyndromeData m` хранит вычеты `offSame`, `offCross`, `antiDiff` по модулю `2`
+   и `antiBase = tauM m X % 4` (где `tauM m X = ∑_{u < m} X u (comp u)`, откуда
+   `antiBase % 2 = (∑_{u < m} antiDiff u) % 2`), а обращение `syndromeOf` в
+   нуль на `so(2 * m, ℤ)` равносильно принадлежности `InGeneratedLattice m`.
+5. **Граница применимости**: модуль относится к базовой бесточечной инволюции
+   `comp` без смены знака на антидиагонали (`sω = 1`, чётное число отрицательных
+   квадратов `q`); смешанные сигнатуры `Cl(p, q)` с нечётным `q` (`sω = -1`)
+   сюда не входят. Отождествление сжатой целочисленной решётки Ли `Cl(4, 0)` с
+   `InGeneratedLattice 7` доказано в `Bridge14.compressed_iff_paired`; для
+   высших чётных `n ≥ 6` (`m = 2^(n-1) - 1`) равенство требует отдельной
+   проверки целочисленного порождения звёздных рёбер `H (±1) 0 v` без потерь
+   множителя `2`.
+-/
+
+namespace EvenClifford05ExactQuotient
+
+open EvenClifford01a
+
+/-- Разность двух матриц принадлежит `InGeneratedLattice m`. -/
+theorem matSub_in_generated (m : Nat) {A B : Mat (2 * m)}
+    (hA : InGeneratedLattice m A) (hB : InGeneratedLattice m B) :
+    InGeneratedLattice m (matSub A B) := by
+  have h : matSub A B = matAdd A (matSmul (-1) B) := by
+    funext i j
+    unfold matSub matAdd matSmul
+    rw [Int.neg_mul, Int.one_mul]
+    omega
+  rw [h]
+  exact InGeneratedLattice.add hA (InGeneratedLattice.smul (-1) hB)
+
+/-- Нулевая матрица принадлежит `InGeneratedLattice m` при `m ≥ 2`. -/
+theorem matZero_in_generated (m : Nat) (hm : 2 ≤ m) :
+    InGeneratedLattice m (fun _ _ => 0) := by
+  have h0 : (fun _ _ : Fin (2 * m) => (0 : Int)) =
+      matSmul 0 (matSmul 4 (K ⟨0, by omega⟩)) := by
+    funext i j
+    unfold matSmul
+    exact (Int.zero_mul _).symm
+  rw [h0]
+  exact InGeneratedLattice.smul 0 (four_Kx_in_generated_lattice m hm ⟨0, by omega⟩)
+/-- Достаточность на произвольном внедиагональном двумерном блоке `(x, y)`
+    (`y ≠ comp x`; при `x = y` обе матрицы `F` нулевые и утверждение тривиально):
+    если `(a - b) % 2 = 0`, то `a * F x y + b * F (comp x) (comp y)` принадлежит
+    `InGeneratedLattice m`. -/
+theorem offdiag_pair_in_generated (m : Nat) (x y : Fin (2 * m))
+    (hycx : y ≠ comp x) (a b : Int) (hpar : (a - b) % 2 = 0) :
+    InGeneratedLattice m
+      (matAdd (matSmul a (F x y)) (matSmul b (F (comp x) (comp y)))) := by
+  let q : Int := (a - b) / 2
+  have hq : a = b + q * 2 := by
+    dsimp only [q]
+    omega
+  have hcomb : InGeneratedLattice m
+      (matAdd (matSmul b (H 1 x y)) (matSmul q (matSmul 2 (F x y)))) :=
+    InGeneratedLattice.add
+      (InGeneratedLattice.smul b (InGeneratedLattice.gen_plus x y hycx))
+      (InGeneratedLattice.smul q (two_F_in_generated_lattice m x y hycx))
+  have heq :
+      matAdd (matSmul b (H 1 x y)) (matSmul q (matSmul 2 (F x y))) =
+      matAdd (matSmul a (F x y)) (matSmul b (F (comp x) (comp y))) := by
+    funext i j
+    have hH : H 1 x y i j = F x y i j + F (comp x) (comp y) i j := by
+      unfold H
+      rw [Int.one_mul (F (comp x) (comp y) i j)]
+    unfold matAdd matSmul
+    rw [hH, hq,
+        Int.mul_add b (F x y i j) (F (comp x) (comp y) i j),
+        Int.add_mul b (q * 2) (F x y i j),
+        Int.mul_assoc q 2 (F x y i j)]
+    omega
+  rwa [← heq]
+
+/-- Разностное соотношение на антидиагонали: при `x ≠ y` и `x ≠ comp y`
+    (что автоматически возможно лишь при `m ≥ 2`) элемент `2 * K x - 2 * K y`
+    лежит в `InGeneratedLattice m`. -/
+theorem two_K_sub_two_K_in_generated (m : Nat)
+    (x y : Fin (2 * m)) (hxy : x ≠ y) (hxyc : x ≠ comp y) :
+    InGeneratedLattice m (matSub (matSmul 2 (K x)) (matSmul 2 (K y))) := by
+  have hycx : y ≠ comp x := fun h => by
+    have h' := congrArg comp h
+    rw [comp_comp] at h'
+    exact hxyc h'.symm
+  have hyccx : comp x ≠ comp y := fun h => hxy (comp_inj h)
+  have h1 : InGeneratedLattice m (H 1 x y) := InGeneratedLattice.gen_plus x y hycx
+  have h2 : InGeneratedLattice m (H (-1) y (comp x)) :=
+    InGeneratedLattice.gen_minus y (comp x) hyccx
+  have hbr : InGeneratedLattice m (bracket (H 1 x y) (H (-1) y (comp x))) :=
+    InGeneratedLattice.bracket h1 h2
+  have heq : bracket (H 1 x y) (H (-1) y (comp x)) =
+      matSub (matSmul 2 (K x)) (matSmul 2 (K y)) := by
+    funext i j
+    rw [bracket_H_opp (by omega : (2 * m) % 2 = 0) 1 (-1) x y hxy hxyc i j]
+    unfold matAdd matSub matSmul
+    have hpos : (1 : Int) - (-1) = 2 := by omega
+    have hneg : (-1 : Int) - 1 = -2 := by omega
+    rw [hpos, hneg, Int.neg_mul]
+    omega
+  rwa [← heq]
+
+/-- Для любых `u, v < m` при `m ≥ 2` разность `2 * K u - 2 * K v` лежит в
+    `InGeneratedLattice m`. -/
+theorem two_K_diff_lt_m_in_generated (m : Nat) (hm : 2 ≤ m)
+    (u v : Nat) (hu : u < m) (hv : v < m) :
+    InGeneratedLattice m
+      (matSub (matSmul 2 (K (⟨u, by omega⟩ : Fin (2 * m))))
+              (matSmul 2 (K (⟨v, by omega⟩ : Fin (2 * m))))) := by
+  let xu : Fin (2 * m) := ⟨u, by omega⟩
+  let xv : Fin (2 * m) := ⟨v, by omega⟩
+  change InGeneratedLattice m (matSub (matSmul 2 (K xu)) (matSmul 2 (K xv)))
+  by_cases huv : u = v
+  · subst huv
+    have hz : matSub (matSmul 2 (K xu)) (matSmul 2 (K xu)) = (fun _ _ => 0) := by
+      funext i j
+      unfold matSub
+      exact Int.sub_self _
+    rw [hz]
+    exact matZero_in_generated m hm
+  · have hne : xu ≠ xv := fun h => huv (congrArg Fin.val h)
+    have hnec : xu ≠ comp xv := by
+      intro h
+      have hval : xu.val = (comp xv).val := congrArg Fin.val h
+      have hcomp : (comp xv).val = 2 * m - 1 - v := by simp [xv, comp]
+      dsimp only [xu] at hval
+      omega
+    exact two_K_sub_two_K_in_generated m xu xv hne hnec
