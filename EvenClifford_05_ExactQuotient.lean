@@ -1811,4 +1811,33 @@ theorem decodeBitSyndrome_isCanonical (m : Nat) (X : Mat (2 * m)) :
    fun _ _ h => by dsimp only [decodeBitSyndrome]; exact ite_eq_right h,
    fun hm => by dsimp only [decodeBitSyndrome]; exact ite_eq_right (by omega)⟩
 
+/-- Восстановление `tauM m X % 4` из `antiParitySum m X` и бита `tauBit`
+    декодированного синдрома `decodeBitSyndrome m X`. -/
+theorem tauMod4_decode_eq (m : Nat) (X : Mat (2 * m)) :
+    (sumNat m (fun k =>
+        if hk : k < m then boolToInt ((decodeBitSyndrome m X).antiBit ⟨k, hk⟩) else 0) +
+      (if 0 < m then 2 * boolToInt (decodeBitSyndrome m X).tauBit else 0)) % 4 =
+    (syndromeOf m X).tauMod4 := by
+  rw [sum_antiBit_decode_eq_antiParitySum m X]
+  dsimp only [syndromeOf, decodeBitSyndrome, boolToInt]
+  by_cases hm : 0 < m
+  · simp only [hm, ite_true]
+    rcases tauM_sub_antiParitySum_mod4 m X with h0 | h2
+    · have hbeq : ((tauM m X - antiParitySum m X) % 4 == 2) = false := by
+        rw [h0]; decide
+      rw [hbeq]
+      simp only [ite_false]
+      omega
+    · have hbeq : ((tauM m X - antiParitySum m X) % 4 == 2) = true := by
+        rw [h2]; decide
+      rw [hbeq]
+      simp only [ite_true]
+      omega
+  · simp only [hm, ite_false]
+    have hm0 : m = 0 := by omega
+    subst hm0
+    simp only [tauM, antiParitySum, sumNat]
+    omega
+
 end EvenClifford05ExactQuotient
+
