@@ -26,30 +26,41 @@ jobs:
 
       - name: Find and verify Lean 4 files
         run: |
-          set -euo pipefail
-          FILES=$(find . -maxdepth 1 -name "*.lean" | sed 's|^\./||' | sort)
-          if [ -z "$FILES" ]; then
+          set -uo pipefail
+          mapfile -t FILES < <(find . -path ./build -prune -o -path ./.git -prune -o -name "*.lean" -type f -print | sed 's|^\./||' | sort)
+          if [ "${#FILES[@]}" -eq 0 ]; then
             echo "Error: No .lean files found!"
             exit 1
           fi
 
-          if grep -rnE "^[[:space:]]*(axiom\b|.*:=\s*sorry\b|\bsorry\b|\badmit\b)" $FILES; then
+          FAILED=0
+
+          if grep -rnE "^[[:space:]]*(axiom\b|.*:=\s*sorry\b|\bsorry\b|\badmit\b)" "${FILES[@]}"; then
             echo "Error: 'sorry', 'admit', or custom 'axiom' found!"
-            exit 1
+            FAILED=1
           fi
 
           mkdir -p build
 
+          declare -A MODULE_PATH
+          for f in "${FILES[@]}"; do
+            mod="${f%.lean}"
+            mod="${mod//\//.}"
+            MODULE_PATH["$mod"]="$f"
+            base="$(basename "$f" .lean)"
+            MODULE_PATH["$base"]="${MODULE_PATH[$base]:-$f}"
+          done
+
           build_module() {
             local mod="$1"
-            local src="${mod}.lean"
-            local out="build/${mod}.olean"
-
-            [ -f "$src" ] || return 0
+            local src="${MODULE_PATH[$mod]:-}"
+            [ -n "$src" ] || return 0
+            local rel="${src%.lean}"
+            local out="build/${rel//\//.}.olean"
             [ -f "$out" ] && return 0
 
-            for dep in $(grep -E '^[[:space:]]*import[[:space:]]+' "$src" | awk '{print $2}' || true); do
-              build_module "$dep"
+            for dep in $(grep -E '^[[:space:]]*import[[:space:]]+' "$src" | awk '{print $2}'); do
+              build_module "$dep" || return 1
             done
 
             echo "Verifying $src..."
@@ -57,13 +68,20 @@ jobs:
           }
 
           echo "### Verified Lean 4 Files" >> $GITHUB_STEP_SUMMARY
-          COUNT=0
+          OK=0
 
-          for file in $FILES; do
-            build_module "${file%.lean}"
-            echo "- \`$file\`" >> $GITHUB_STEP_SUMMARY
-            COUNT=$((COUNT + 1))
+          for file in "${FILES[@]}"; do
+            mod="${file%.lean}"
+            mod="${mod//\//.}"
+            if build_module "$mod"; then
+              echo "- OK: \`$file\`" >> $GITHUB_STEP_SUMMARY
+              OK=$((OK + 1))
+            else
+              echo "- FAIL: \`$file\`" >> $GITHUB_STEP_SUMMARY
+              FAILED=1
+            fi
           done
 
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Total verified:** $COUNT file(s) with zero \`sorry\`, \`admit\`, or custom \`axiom\`." >> $GITHUB_STEP_SUMMARY
+          echo "**Verified:** $OK / ${#FILES[@]} file(s)." >> $GITHUB_STEP_SUMMARY
+          exit "$FAILED"
