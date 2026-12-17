@@ -149,3 +149,173 @@ theorem two_K_diff_lt_m_in_generated (m : Nat) (hm : 2 ≤ m)
       dsimp only [xu] at hval
       omega
     exact two_K_sub_two_K_in_generated m xu xv hne hnec
+
+/-- Частичная антидиагональная сумма `∑_{u < r} c u * K u`. -/
+def antidiagSum (m : Nat) (c : Nat → Int) : Nat → Mat (2 * m)
+  | 0 => fun _ _ => 0
+  | r + 1 =>
+    if hr : r < m then
+      matAdd (antidiagSum m c r) (matSmul (c r) (K ⟨r, by omega⟩))
+    else
+      antidiagSum m c r
+
+/-- Редукция антидиагональной суммы к базовому элементу `K 0`:
+    для любого `r ≤ m` разность
+    `∑_{u < r} (2 * k u) * K u - (2 * ∑_{u < r} k u) * K 0`
+    принадлежит `InGeneratedLattice m`. -/
+theorem even_antidiag_reduced_to_K0 (m : Nat) (hm : 2 ≤ m) (k : Nat → Int) :
+    ∀ r, r ≤ m →
+      InGeneratedLattice m
+        (matSub (antidiagSum m (fun u => 2 * k u) r)
+                (matSmul (2 * sumNat r k) (K ⟨0, by omega⟩)))
+  | 0, _ => by
+    have hz : matSub (antidiagSum m (fun u => 2 * k u) 0)
+        (matSmul (2 * sumNat 0 k) (K ⟨0, by omega⟩)) = (fun _ _ => 0) := by
+      funext i j
+      unfold antidiagSum matSub matSmul sumNat
+      rw [Int.mul_zero, Int.zero_mul]
+      exact Int.sub_self 0
+    rw [hz]
+    exact matZero_in_generated m hm
+  | r + 1, hr => by
+    have hrm : r < m := by omega
+    let kr : Fin (2 * m) := ⟨r, by omega⟩
+    let k0 : Fin (2 * m) := ⟨0, by omega⟩
+    have ih : InGeneratedLattice m
+        (matSub (antidiagSum m (fun u => 2 * k u) r)
+                (matSmul (2 * sumNat r k) (K k0))) :=
+      even_antidiag_reduced_to_K0 m hm k r (by omega)
+    have hdiff : InGeneratedLattice m
+        (matSub (matSmul 2 (K kr)) (matSmul 2 (K k0))) :=
+      two_K_diff_lt_m_in_generated m hm r 0 hrm (by omega)
+    have hstep := InGeneratedLattice.add ih (InGeneratedLattice.smul (k r) hdiff)
+    have heq :
+        matAdd
+          (matSub (antidiagSum m (fun u => 2 * k u) r)
+                  (matSmul (2 * sumNat r k) (K k0)))
+          (matSmul (k r)
+            (matSub (matSmul 2 (K kr)) (matSmul 2 (K k0)))) =
+        matSub (antidiagSum m (fun u => 2 * k u) (r + 1))
+               (matSmul (2 * sumNat (r + 1) k) (K ⟨0, by omega⟩)) := by
+      funext i j
+      have hanti :
+          antidiagSum m (fun u => 2 * k u) (r + 1) i j =
+          antidiagSum m (fun u => 2 * k u) r i j + (2 * k r) * K kr i j := by
+        rw [antidiagSum, dite_eq_left hrm]
+        rfl
+      have hsum : sumNat (r + 1) k = sumNat r k + k r := by
+        simp only [sumNat]
+      unfold matAdd matSub matSmul
+      rw [hanti, hsum]
+      change
+        (antidiagSum m (fun u => 2 * k u) r i j - (2 * sumNat r k) * K k0 i j) +
+          k r * (2 * K kr i j - 2 * K k0 i j) =
+        (antidiagSum m (fun u => 2 * k u) r i j + (2 * k r) * K kr i j) -
+          (2 * (sumNat r k + k r)) * K k0 i j
+      have hm1 : k r * (2 * K kr i j) = (2 * k r) * K kr i j := by
+        rw [(Int.mul_assoc (k r) 2 (K kr i j)).symm, Int.mul_comm (k r) 2]
+      have hm2 : k r * (2 * K k0 i j) = (2 * k r) * K k0 i j := by
+        rw [(Int.mul_assoc (k r) 2 (K k0 i j)).symm, Int.mul_comm (k r) 2]
+      rw [Int.mul_sub (k r) (2 * K kr i j) (2 * K k0 i j),
+          hm1, hm2,
+          Int.mul_add 2 (sumNat r k) (k r),
+          Int.add_mul (2 * sumNat r k) (2 * k r) (K k0 i j)]
+      omega
+    rwa [← heq]
+
+/-- Достаточность на антидиагонали: если сумма коэффициентов `∑_{u < m} k u`
+    чётна, то `∑_{u < m} (2 * k u) * K u ∈ InGeneratedLattice m`. -/
+theorem even_antidiag_sum_in_generated (m : Nat) (hm : 2 ≤ m)
+    (k : Nat → Int) (hsum : sumNat m k % 2 = 0) :
+    InGeneratedLattice m (antidiagSum m (fun u => 2 * k u) m) := by
+  let s : Int := sumNat m k
+  let k0 : Fin (2 * m) := ⟨0, by omega⟩
+  have hred : InGeneratedLattice m
+      (matSub (antidiagSum m (fun u => 2 * k u) m) (matSmul (2 * s) (K k0))) :=
+    even_antidiag_reduced_to_K0 m hm k m (Nat.le_refl m)
+  have hq : 2 * s = (s / 2) * 4 := by
+    dsimp only [s]
+    omega
+  have hK0 : InGeneratedLattice m (matSmul (2 * s) (K k0)) := by
+    have hmat : matSmul (2 * s) (K k0) = matSmul (s / 2) (matSmul 4 (K k0)) := by
+      funext i j
+      unfold matSmul
+      rw [hq, Int.mul_assoc (s / 2) 4 (K k0 i j)]
+    rw [hmat]
+    exact InGeneratedLattice.smul (s / 2) (four_Kx_in_generated_lattice m hm k0)
+  have hcomb := InGeneratedLattice.add hred hK0
+  have heq :
+      matAdd
+        (matSub (antidiagSum m (fun u => 2 * k u) m) (matSmul (2 * s) (K k0)))
+        (matSmul (2 * s) (K k0)) =
+      antidiagSum m (fun u => 2 * k u) m := by
+    funext i j
+    unfold matAdd matSub
+    omega
+  rwa [← heq]
+
+/-- Канонический представитель пары `{x, comp x}` в нижней половине `[0, m)`. -/
+def pairRep (m : Nat) (x : Fin (2 * m)) : Nat :=
+  if x.val < m then x.val else 2 * m - 1 - x.val
+
+/-- Вклад одной неупорядоченной пары орбит `0 ≤ u < v < m`:
+    два независимых двумерных блока `{F(u, v), F(comp u, comp v)}` и
+    `{F(u, comp v), F(comp u, v)}`. -/
+def offdiagBlock (m : Nat) (X : Mat (2 * m)) (u v : Nat) : Mat (2 * m) :=
+  if hu : u < m then
+    if hv : v < m then
+      let xu : Fin (2 * m) := ⟨u, by omega⟩
+      let xv : Fin (2 * m) := ⟨v, by omega⟩
+      matAdd
+        (matAdd (matSmul (X xu xv) (F xu xv))
+                (matSmul (X (comp xu) (comp xv)) (F (comp xu) (comp xv))))
+        (matAdd (matSmul (X xu (comp xv)) (F xu (comp xv)))
+                (matSmul (X (comp xu) xv) (F (comp xu) xv)))
+    else fun _ _ => 0
+  else fun _ _ => 0
+
+/-- Конечная сумма первых `k` матриц `f 0 + ... + f (k - 1)`. -/
+def sumMat (m : Nat) : Nat → (Nat → Mat (2 * m)) → Mat (2 * m)
+  | 0, _ => fun _ _ => 0
+  | k + 1, f => matAdd (sumMat m k f) (f k)
+
+theorem sumMat_in_generated (m : Nat) (hm : 2 ≤ m) (k : Nat) (f : Nat → Mat (2 * m))
+    (hf : ∀ r, r < k → InGeneratedLattice m (f r)) :
+    InGeneratedLattice m (sumMat m k f) := by
+  induction k with
+  | zero => exact matZero_in_generated m hm
+  | succ n ih =>
+    exact InGeneratedLattice.add
+      (ih (fun r hr => hf r (Nat.lt_succ_of_lt hr)))
+      (hf n (Nat.lt_succ_self n))
+
+theorem sumMat_apply (m : Nat) (k : Nat) (f : Nat → Mat (2 * m)) (i j : Fin (2 * m)) :
+    sumMat m k f i j = sumNat k (fun r => f r i j) := by
+  induction k with
+  | zero => rfl
+  | succ n ih =>
+    unfold sumMat matAdd
+    rw [ih]
+    simp only [sumNat]
+
+/-- Полная сборка матрицы `X` из внедиагональных блоков `0 ≤ u < v < m`
+    и антидиагональной суммы `0 ≤ u < m`. -/
+def reconstructFromBlocks (m : Nat) (X : Mat (2 * m)) : Mat (2 * m) :=
+  let off := sumMat m m (fun v => sumMat m v (fun u => offdiagBlock m X u v))
+  let anti := antidiagSum m
+    (fun u => if hu : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) else 0) m
+  matAdd off anti
+
+theorem antidiagSum_apply (m : Nat) (c : Nat → Int) (r : Nat) (hr : r ≤ m)
+    (i j : Fin (2 * m)) :
+    antidiagSum m c r i j =
+      sumNat r (fun u => if hu : u < m then c u * K ⟨u, by omega⟩ i j else 0) := by
+  induction r with
+  | zero => rfl
+  | succ k ih =>
+    have hkm : k < m := by omega
+    rw [antidiagSum, dite_eq_left hkm]
+    unfold matAdd matSmul
+    rw [ih (by omega)]
+    simp only [sumNat]
+    rw [dite_eq_left hkm]
