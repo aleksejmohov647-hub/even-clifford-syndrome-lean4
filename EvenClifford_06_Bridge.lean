@@ -149,3 +149,9 @@ theorem cl40_16x16_into_starSpanning {X : Mat (2 * 8)}
   exact ⟨hStar, hLow.1, hLow.2⟩
 
 end EvenClifford06Bridge
+#print axioms EvenClifford06Bridge.matSub_eq_base
+#print axioms EvenClifford06Bridge.lattice_three_way_iff
+#print axioms EvenClifford06Bridge.skew_coset_iff_packBitSyndrome_decode_eq
+#print axioms EvenClifford06Bridge.exact_quotient_bridge_certificate
+#print axioms EvenClifford06Bridge.index_log2_dimensions
+#print axioms EvenClifford06Bridge.cl40_16x16_into_starSpanning
