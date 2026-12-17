@@ -1502,6 +1502,7 @@ theorem witnessMatrix_canonicalize (m : Nat) (b : BitSyndrome m) :
         rw [ite_eq_left hpos]
     else
       simp only [hi, hj, dite_false]
+
 /-- Конструктивный поиск пары `(u, v)` с `u.val < v.val < r` и `f u v ≠ g u v`
     при фиксированном `v.val = n`. -/
 private theorem fin_pair_row_eq_or_exists_ne (m n r : Nat) (hn : n < m) (hr : r ≤ n)
@@ -1516,20 +1517,23 @@ private theorem fin_pair_row_eq_or_exists_ne (m n r : Nat) (hn : n < m) (hr : r 
   | succ k ih =>
     rcases ih (by omega) with hall | hex
     · have hk : k < m := by omega
+      have hkn : k < n := Nat.lt_of_succ_le hr
       cases h1 : f ⟨k, hk⟩ ⟨n, hn⟩ <;> cases h2 : g ⟨k, hk⟩ ⟨n, hn⟩
       · left
         intro i hi
         if hik : i = k then
-          subst hik
+          have hfin : (⟨i, by omega⟩ : Fin m) = ⟨k, hk⟩ := Fin.ext hik
+          rw [hfin]
           exact h1.trans h2.symm
         else
           exact hall i (by omega)
-      · exact Or.inr ⟨⟨k, hk⟩, ⟨n, hn⟩, by omega, by rw [h1, h2]; decide⟩
-      · exact Or.inr ⟨⟨k, hk⟩, ⟨n, hn⟩, by omega, by rw [h1, h2]; decide⟩
+      · exact Or.inr ⟨⟨k, hk⟩, ⟨n, hn⟩, hkn, by rw [h1, h2]; decide⟩
+      · exact Or.inr ⟨⟨k, hk⟩, ⟨n, hn⟩, hkn, by rw [h1, h2]; decide⟩
       · left
         intro i hi
         if hik : i = k then
-          subst hik
+          have hfin : (⟨i, by omega⟩ : Fin m) = ⟨k, hk⟩ := Fin.ext hik
+          rw [hfin]
           exact h1.trans h2.symm
         else
           exact hall i (by omega)
@@ -1559,6 +1563,21 @@ private theorem fin_pair_bool_all_eq_or_exists_ne (m r : Nat) (hr : r ≤ m)
           exact hall i j (by omega) (by omega) hij
       · exact Or.inr hhex
     · exact Or.inr hex
+
+/-- Переход от `CanonicalDiff` к `InvariantDiff` на матрицах-представителях
+    через `witnessMatrix_coset_ne_of_bit_ne`. -/
+theorem witnessMatrix_invariants_ne_of_canonical_ne (m : Nat) (b₁ b₂ : BitSyndrome m)
+    (hcan : CanonicalDiff m b₁ b₂) :
+    InvariantDiff m (witnessMatrix m b₁) (witnessMatrix m b₂) := by
+  apply witnessMatrix_coset_ne_of_bit_ne m b₁ b₂
+  rcases hcan with hU | hC | hA | ⟨hm, hT⟩
+  · exact Or.inl hU
+  · exact Or.inr (Or.inl hC)
+  · exact Or.inr (Or.inr (Or.inl hA))
+  · rcases fin_bool_all_eq_or_exists_ne m m (Nat.le_refl m) b₁.antiBit b₂.antiBit with
+      hAeq | hAne
+    · exact Or.inr (Or.inr (Or.inr ⟨fun u => hAeq u.val u.isLt, hm, hT⟩))
+    · exact Or.inr (Or.inr (Or.inl hAne))
 
 /-- Конструктивная разрешимость предиката `CanonicalDiff m b₁ b₂` без `Classical.choice`. -/
 theorem canonicalDiff_or_not (m : Nat) (b₁ b₂ : BitSyndrome m) :
@@ -1645,4 +1664,3 @@ theorem canonicalizeSyndrome_eq_of_witnessMatrix_eq {m : Nat} {b₁ b₂ : BitSy
     exact hne rfl
 
 end EvenClifford05ExactQuotient
-
