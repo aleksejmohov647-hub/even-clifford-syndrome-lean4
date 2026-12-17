@@ -1187,6 +1187,138 @@ theorem witnessMatrix_recovers_bits (m : Nat) (b : BitSyndrome m) :
             witnessMatrix m b ⟨k, hk⟩ ⟨2 * m - 1 - k, by omega⟩
           else 0) =
         sumNat r (fun k => if hk : k < m then boolToInt (b.antiBit ⟨k, hk⟩) else 0) +
+/-- Явная кососимметрическая матрица-представитель `witnessMatrix m b : Mat (2 * m)`
+    для произвольного набора независимых битов `b : BitSyndrome m`.
+    При `m ≥ 1` антидиагональная координата `u = 0` получает добавку `2 * boolToInt b.tauBit`,
+    которая сохраняет `X 0 (comp 0) % 2` и сдвигает `tauM m X` на `2`. -/
+def witnessMatrix (m : Nat) (b : BitSyndrome m) : Mat (2 * m) :=
+  fun i j =>
+    let iv := i.val
+    let jv := j.val
+    if hi : iv < m then
+      if hj : jv < m then
+        if iv < jv then boolToInt (b.pairUpper ⟨iv, hi⟩ ⟨jv, hj⟩)
+        else if jv < iv then -boolToInt (b.pairUpper ⟨jv, hj⟩ ⟨iv, hi⟩)
+        else 0
+      else
+        let j' := 2 * m - 1 - jv
+        have hj' : j' < m := by omega
+        if iv < j' then boolToInt (b.pairCross ⟨iv, hi⟩ ⟨j', hj'⟩)
+        else if j' < iv then -boolToInt (b.pairCross ⟨j', hj'⟩ ⟨iv, hi⟩)
+        else
+          boolToInt (b.antiBit ⟨iv, hi⟩) +
+            (if iv = 0 then 2 * boolToInt b.tauBit else 0)
+    else
+      let i' := 2 * m - 1 - iv
+      have hi' : i' < m := by omega
+      if hj : jv < m then
+        if jv < i' then -boolToInt (b.pairCross ⟨jv, hj⟩ ⟨i', hi'⟩)
+        else if i' < jv then boolToInt (b.pairCross ⟨i', hi'⟩ ⟨jv, hj⟩)
+        else
+          -(boolToInt (b.antiBit ⟨i', hi'⟩) +
+            (if i' = 0 then 2 * boolToInt b.tauBit else 0))
+      else 0
+
+/-- Каждая матрица-представитель `witnessMatrix m b` кососимметрична. -/
+theorem isSkew_witnessMatrix (m : Nat) (b : BitSyndrome m) :
+    IsSkew (witnessMatrix m b) := by
+  intro i j
+  by_cases hi : i.val < m <;> by_cases hj : j.val < m
+  · simp only [witnessMatrix, hi, hj, dite_true]
+    by_cases h1 : i.val < j.val
+    · have h2 : ¬ j.val < i.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      omega
+    · by_cases h2 : j.val < i.val
+      · simp only [h1, h2, ite_true, ite_false]
+        omega
+      · simp only [h1, h2, ite_false]
+  · simp only [witnessMatrix, hi, hj, dite_true, dite_false]
+    by_cases h1 : i.val < 2 * m - 1 - j.val
+    · have h2 : ¬ 2 * m - 1 - j.val < i.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      omega
+    · by_cases h2 : 2 * m - 1 - j.val < i.val
+      · simp only [h1, h2, ite_true, ite_false]
+        omega
+      · have heq : 2 * m - 1 - j.val = i.val := by omega
+        simp only [h1, h2, ite_false]
+        simp only [heq]
+        omega
+  · simp only [witnessMatrix, hi, hj, dite_true, dite_false]
+    by_cases h1 : j.val < 2 * m - 1 - i.val
+    · have h2 : ¬ 2 * m - 1 - i.val < j.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      omega
+    · by_cases h2 : 2 * m - 1 - i.val < j.val
+      · simp only [h1, h2, ite_true, ite_false]
+        omega
+      · have heq : 2 * m - 1 - i.val = j.val := by omega
+        simp only [h1, h2, ite_false]
+        simp only [heq]
+        omega
+  · simp only [witnessMatrix, hi, hj, dite_false]
+
+/-- Вспомогательное равенство для антидиагональных элементов матрицы `witnessMatrix m b`
+    при `u : Fin m` (верхняя половина антидиагонали, по которой суммирует `tauM m`). -/
+private theorem witnessMatrix_anti_eq (m : Nat) (b : BitSyndrome m) (u : Fin m) :
+    witnessMatrix m b ⟨u.val, by omega⟩ ⟨2 * m - 1 - u.val, by omega⟩ =
+      boolToInt (b.antiBit u) + (if u.val = 0 then 2 * boolToInt b.tauBit else 0) := by
+  dsimp only [witnessMatrix]
+  have hu : u.val < m := u.isLt
+  have hcomp : ¬ 2 * m - 1 - u.val < m := by omega
+  have hback : 2 * m - 1 - (2 * m - 1 - u.val) = u.val := by omega
+  simp only [hu, hcomp, dite_true, dite_false, hback, Nat.lt_irrefl, ite_false]
+
+/-- Восстановление всех независимых битов `pairUpper`, `pairCross`, `antiBit`
+    и значения функционала `tauM` из матрицы-представителя `witnessMatrix m b`. -/
+theorem witnessMatrix_recovers_bits (m : Nat) (b : BitSyndrome m) :
+    (∀ u v : Fin m, u.val < v.val →
+      witnessMatrix m b ⟨u.val, by omega⟩ ⟨v.val, by omega⟩ =
+        boolToInt (b.pairUpper u v) ∧
+      witnessMatrix m b ⟨2 * m - 1 - u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩ = 0) ∧
+    (∀ u v : Fin m, u.val < v.val →
+      witnessMatrix m b ⟨u.val, by omega⟩ ⟨2 * m - 1 - v.val, by omega⟩ =
+        boolToInt (b.pairCross u v) ∧
+      witnessMatrix m b ⟨2 * m - 1 - u.val, by omega⟩ ⟨v.val, by omega⟩ =
+        boolToInt (b.pairCross u v)) ∧
+    (∀ u : Fin m,
+      witnessMatrix m b ⟨u.val, by omega⟩ ⟨2 * m - 1 - u.val, by omega⟩ % 2 =
+        boolToInt (b.antiBit u)) ∧
+    (tauM m (witnessMatrix m b) =
+      sumNat m (fun k => if hk : k < m then boolToInt (b.antiBit ⟨k, hk⟩) else 0) +
+        (if 0 < m then 2 * boolToInt b.tauBit else 0)) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro u v huv
+    constructor
+    · dsimp only [witnessMatrix]
+      simp only [u.isLt, v.isLt, dite_true, huv, ite_true]
+    · dsimp only [witnessMatrix]
+      have hu' : ¬ 2 * m - 1 - u.val < m := by omega
+      have hv' : ¬ 2 * m - 1 - v.val < m := by omega
+      simp only [hu', hv', dite_false]
+  · intro u v huv
+    constructor
+    · dsimp only [witnessMatrix]
+      have hv' : ¬ 2 * m - 1 - v.val < m := by omega
+      have hback : 2 * m - 1 - (2 * m - 1 - v.val) = v.val := by omega
+      simp only [u.isLt, hv', dite_true, dite_false, hback, huv, ite_true]
+    · dsimp only [witnessMatrix]
+      have hu' : ¬ 2 * m - 1 - u.val < m := by omega
+      have hback : 2 * m - 1 - (2 * m - 1 - u.val) = u.val := by omega
+      have hnot : ¬ v.val < u.val := by omega
+      simp only [hu', v.isLt, dite_true, dite_false, hback, hnot, ite_false, huv, ite_true]
+  · intro u
+    rw [witnessMatrix_anti_eq m b u]
+    by_cases h0 : u.val = 0 <;> cases b.antiBit u <;> cases b.tauBit <;>
+      simp [h0, boolToInt] <;> omega
+  · unfold tauM
+    have hsplit : ∀ r : Nat, r ≤ m →
+        sumNat r (fun k =>
+          if hk : k < 2 * m then
+            witnessMatrix m b ⟨k, hk⟩ ⟨2 * m - 1 - k, by omega⟩
+          else 0) =
+        sumNat r (fun k => if hk : k < m then boolToInt (b.antiBit ⟨k, hk⟩) else 0) +
           (if 0 < r then 2 * boolToInt b.tauBit else 0) := by
       intro r hr
       induction r with
@@ -1208,6 +1340,3 @@ theorem witnessMatrix_recovers_bits (m : Nat) (b : BitSyndrome m) :
     exact hsplit m (Nat.le_refl m)
 
 end EvenClifford05ExactQuotient
-
-
-
