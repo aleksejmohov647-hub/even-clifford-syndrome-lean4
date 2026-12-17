@@ -1819,18 +1819,35 @@ theorem tauMod4_decode_eq (m : Nat) (X : Mat (2 * m)) :
       (if 0 < m then 2 * boolToInt (decodeBitSyndrome m X).tauBit else 0)) % 4 =
     (syndromeOf m X).tauMod4 := by
   rw [sum_antiBit_decode_eq_antiParitySum m X]
-  dsimp only [syndromeOf, decodeBitSyndrome, boolToInt]
   by_cases hm : 0 < m
-  · rw [if_pos hm, if_pos hm]
+  · have htauBit :
+        (decodeBitSyndrome m X).tauBit =
+          ((tauM m X - antiParitySum m X) % 4 == 2) := by
+      dsimp only [decodeBitSyndrome]
+      exact ite_eq_left hm
+    rw [ite_eq_left hm, htauBit]
+    change (antiParitySum m X +
+        2 * boolToInt ((tauM m X - antiParitySum m X) % 4 == 2)) % 4 =
+      tauM m X % 4
+    have ha : Int := antiParitySum m X
+    have ht : Int := tauM m X
     rcases tauM_sub_antiParitySum_mod4 m X with h0 | h2
     · have hbeq : ((tauM m X - antiParitySum m X) % 4 == 2) = false := by
         rw [h0]; decide
       rw [hbeq]
-      omega
+      change (antiParitySum m X + 2 * 0) % 4 = tauM m X % 4
+      have hlin : ∀ a t : Int, (t - a) % 4 = 0 → (a + 2 * 0) % 4 = t % 4 := by
+        intro a t h
+        omega
+      exact hlin (antiParitySum m X) (tauM m X) h0
     · have hbeq : ((tauM m X - antiParitySum m X) % 4 == 2) = true := by
         rw [h2]; decide
       rw [hbeq]
-      omega
+      change (antiParitySum m X + 2 * 1) % 4 = tauM m X % 4
+      have hlin : ∀ a t : Int, (t - a) % 4 = 2 → (a + 2 * 1) % 4 = t % 4 := by
+        intro a t h
+        omega
+      exact hlin (antiParitySum m X) (tauM m X) h2
   · have hm0 : m = 0 := by omega
     subst hm0
     rfl
