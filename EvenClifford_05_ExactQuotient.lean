@@ -391,14 +391,14 @@ theorem pairRep_eq_iff (m : Nat) (x : Fin (2 * m)) (r : Nat) (hr : r < m) :
   constructor
   · intro h
     by_cases hxm : x.val < m
-    · rw [if_pos hxm] at h
+    · rw [ite_eq_left hxm] at h
       exact Or.inl (Fin.ext h)
-    · rw [if_neg hxm] at h
+    · rw [ite_eq_right hxm] at h
       refine Or.inr (Fin.ext ?_)
       simp only [comp]
       omega
   · rintro (rfl | rfl)
-    · exact if_pos hr
+    · exact ite_eq_left hr
     · have hnot : ¬ (2 * m - 1 - r < m) := by omega
       simp only [comp, hnot, ↓reduceIte]
       omega
@@ -442,8 +442,8 @@ theorem offdiagBlock_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
       · exact Or.inl ⟨rfl, rfl⟩
       · exact Or.inr ⟨rfl, rfl⟩
     by_cases h : (i = a ∧ j = b) ∨ (i = b ∧ j = a)
-    · rw [if_pos (hiff.mpr h), if_pos h]
-    · rw [if_neg (fun hc => h (hiff.mp hc)), if_neg h]
+    · rw [ite_eq_left (hiff.mpr h), ite_eq_left h]
+    · rw [ite_eq_right (fun hc => h (hiff.mp hc)), ite_eq_right h]
   rw [offdiagBlock, dite_eq_left hum, dite_eq_left hvm]
   dsimp only [matAdd, matSmul]
   rw [hstep xu xv (Or.inl rfl) (Or.inl rfl),
@@ -465,8 +465,8 @@ theorem offdiagBlock_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
     intro a0 b0 a b ha0 hb0 ha hb h0
     by_cases heq : a = a0 ∧ b = b0
     · rcases heq with ⟨rfl, rfl⟩
-      rw [if_pos h0, if_pos ⟨rfl, rfl⟩]
-    · rw [if_neg heq, if_neg]
+      rw [ite_eq_left h0, ite_eq_left ⟨rfl, rfl⟩]
+    · rw [ite_eq_right heq, ite_eq_right]
       rintro (⟨hi, hj⟩ | ⟨hi, hj⟩)
       · rcases h0 with ⟨hi0, hj0⟩ | ⟨hi0, hj0⟩
         · exact heq ⟨hi.symm.trans hi0, hj.symm.trans hj0⟩
@@ -476,7 +476,7 @@ theorem offdiagBlock_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
         · exact heq ⟨hj.symm.trans hj0, hi.symm.trans hi0⟩
   by_cases hhit :
       (pairRep m i = u ∧ pairRep m j = v) ∨ (pairRep m i = v ∧ pairRep m j = u)
-  · rw [if_pos hhit]
+  · rw [ite_eq_left hhit]
     obtain ⟨a0, b0, ha0, hb0, h0⟩ :
         ∃ a0 b0 : Fin (2 * m),
           (a0 = xu ∨ a0 = comp xu) ∧ (b0 = xv ∨ b0 = comp xv) ∧
@@ -493,10 +493,10 @@ theorem offdiagBlock_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
           if a = a0 then (if b = b0 then X i j else 0) else 0 := by
       intro a b
       by_cases ha : a = a0 <;> by_cases hb : b = b0
-      · rw [if_pos ⟨ha, hb⟩, if_pos ha, if_pos hb]
-      · rw [if_neg (fun h => hb h.2), if_pos ha, if_neg hb]
-      · rw [if_neg (fun h => ha h.1), if_neg ha]
-      · rw [if_neg (fun h => ha h.1), if_neg ha]
+      · rw [ite_eq_left ⟨ha, hb⟩, ite_eq_left ha, ite_eq_left hb]
+      · rw [ite_eq_right (fun h => hb h.2), ite_eq_left ha, ite_eq_right hb]
+      · rw [ite_eq_right (fun h => ha h.1), ite_eq_right ha]
+      · rw [ite_eq_right (fun h => ha h.1), ite_eq_right ha]
     have h1 : (if xu = a0 ∧ xv = b0 then X i j else (0 : Int)) =
         if xu = a0 then (if xv = b0 then X i j else 0) else 0 := hval xu xv
     have h2 : (if comp xu = a0 ∧ comp xv = b0 then X i j else (0 : Int)) =
@@ -509,35 +509,35 @@ theorem offdiagBlock_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
         if comp xu = a0 then (if xv = b0 then X i j else 0) else 0 :=
       hval (comp xu) xv
     rcases ha0 with rfl | rfl <;> rcases hb0 with rfl | rfl
-    · rw [if_pos rfl, if_pos rfl] at h1
-      rw [if_neg hcu_ne.symm] at h2
-      rw [if_pos rfl, if_neg hcv_ne.symm] at h3
-      rw [if_neg hcu_ne.symm] at h4
+    · rw [ite_eq_left rfl, ite_eq_left rfl] at h1
+      rw [ite_eq_right hcu_ne.symm] at h2
+      rw [ite_eq_left rfl, ite_eq_right hcv_ne.symm] at h3
+      rw [ite_eq_right hcu_ne.symm] at h4
       rw [h1, h2, h3, h4]; omega
-    · rw [if_pos rfl, if_neg hcv_ne] at h1
-      rw [if_neg hcu_ne.symm] at h2
-      rw [if_pos rfl, if_pos rfl] at h3
-      rw [if_neg hcu_ne.symm] at h4
+    · rw [ite_eq_left rfl, ite_eq_right hcv_ne] at h1
+      rw [ite_eq_right hcu_ne.symm] at h2
+      rw [ite_eq_left rfl, ite_eq_left rfl] at h3
+      rw [ite_eq_right hcu_ne.symm] at h4
       rw [h1, h2, h3, h4]; omega
-    · rw [if_neg hcu_ne] at h1
-      rw [if_pos rfl, if_neg hcv_ne.symm] at h2
-      rw [if_neg hcu_ne] at h3
-      rw [if_pos rfl, if_pos rfl] at h4
+    · rw [ite_eq_right hcu_ne] at h1
+      rw [ite_eq_left rfl, ite_eq_right hcv_ne.symm] at h2
+      rw [ite_eq_right hcu_ne] at h3
+      rw [ite_eq_left rfl, ite_eq_left rfl] at h4
       rw [h1, h2, h3, h4]; omega
-    · rw [if_neg hcu_ne] at h1
-      rw [if_pos rfl, if_pos rfl] at h2
-      rw [if_neg hcu_ne] at h3
-      rw [if_pos rfl, if_neg hcv_ne] at h4
+    · rw [ite_eq_right hcu_ne] at h1
+      rw [ite_eq_left rfl, ite_eq_left rfl] at h2
+      rw [ite_eq_right hcu_ne] at h3
+      rw [ite_eq_left rfl, ite_eq_right hcv_ne] at h4
       rw [h1, h2, h3, h4]; omega
-  · rw [if_neg hhit]
+  · rw [ite_eq_right hhit]
     have hz : ∀ (a b : Fin (2 * m)),
         (a = xu ∨ a = comp xu) → (b = xv ∨ b = comp xv) →
         ¬ ((i = a ∧ j = b) ∨ (i = b ∧ j = a)) := by
       rintro a b ha hb (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩)
       · exact hhit (Or.inl ⟨hpi_u.mpr ha, hpj_v.mpr hb⟩)
       · exact hhit (Or.inr ⟨hpi_v.mpr hb, hpj_u.mpr ha⟩)
-    rw [if_neg (hz xu xv (Or.inl rfl) (Or.inl rfl)),
-        if_neg (hz (comp xu) (comp xv) (Or.inr rfl) (Or.inr rfl)),
-        if_neg (hz xu (comp xv) (Or.inl rfl) (Or.inr rfl)),
-        if_neg (hz (comp xu) xv (Or.inr rfl) (Or.inl rfl))]
+    rw [ite_eq_right (hz xu xv (Or.inl rfl) (Or.inl rfl)),
+        ite_eq_right (hz (comp xu) (comp xv) (Or.inr rfl) (Or.inr rfl)),
+        ite_eq_right (hz xu (comp xv) (Or.inl rfl) (Or.inr rfl)),
+        ite_eq_right (hz (comp xu) xv (Or.inr rfl) (Or.inl rfl))]
     omega
