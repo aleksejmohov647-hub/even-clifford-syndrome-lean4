@@ -1084,5 +1084,47 @@ def witnessMatrix (m : Nat) (b : BitSyndrome m) : Mat (2 * m) :=
             (if i' = 0 then 2 * boolToInt b.tauBit else 0))
       else 0
 
+/-- Каждая матрица-представитель `witnessMatrix m b` кососимметрична. -/
+theorem isSkew_witnessMatrix (m : Nat) (b : BitSyndrome m) :
+    IsSkew (witnessMatrix m b) := by
+  intro i j
+  dsimp only [witnessMatrix]
+  by_cases hi : i.val < m <;> by_cases hj : j.val < m
+  · simp only [hi, hj, dite_true]
+    by_cases h1 : i.val < j.val
+    · have h2 : ¬ j.val < i.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      omega
+    · by_cases h2 : j.val < i.val
+      · simp only [h1, h2, ite_true, ite_false]
+        omega
+      · simp only [h1, h2, ite_false]
+        omega
+  · simp only [hi, hj, dite_true, dite_false]
+    by_cases h1 : i.val < 2 * m - 1 - j.val
+    · have h2 : ¬ 2 * m - 1 - j.val < i.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      omega
+    · by_cases h2 : 2 * m - 1 - j.val < i.val
+      · simp only [h1, h2, ite_true, ite_false]
+        omega
+      · have heq : 2 * m - 1 - j.val = i.val := by omega
+        simp only [h1, h2, ite_false, heq]
+        omega
+  · simp only [hi, hj, dite_true, dite_false]
+    by_cases h1 : j.val < 2 * m - 1 - i.val
+    · have h2 : ¬ 2 * m - 1 - i.val < j.val := by omega
+      simp only [h1, h2, ite_true, ite_false]
+      omega
+    · by_cases h2 : 2 * m - 1 - i.val < j.val
+      · simp only [h1, h2, ite_true, ite_false]
+        omega
+      · have heq : 2 * m - 1 - i.val = j.val := by omega
+        simp only [h1, h2, ite_false, heq]
+        omega
+  · simp only [hi, hj, dite_false]
+    omega
+
 end EvenClifford05ExactQuotient
+
 
