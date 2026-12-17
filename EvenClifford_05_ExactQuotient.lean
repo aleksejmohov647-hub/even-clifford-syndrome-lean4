@@ -2205,26 +2205,6 @@ theorem decodeBitSyndrome_repMatrix (m : Nat) (b : BitSyndrome m) :
     rw [ite_eq_left hm, ite_eq_left hm, htau, ite_eq_left hm]
     cases b.tauBit <;> simp [boolToInt] <;> omega
 /-- На каноническом битовом синдроме нормализация `canonicalizeSyndrome m`
-    действует тождественно. -/
-private theorem canonicalizeSyndrome_id_of_isCanonical (m : Nat)
-    {b : BitSyndrome m} (hb : IsCanonical m b) :
-    canonicalizeSyndrome m b = b := by
-  apply eq_of_not_canonicalDiff (isCanonical_canonicalizeSyndrome m b) hb
-  intro hdiff
-  rcases hdiff with ⟨u, v, huv, hne⟩ | ⟨u, v, huv, hne⟩ | ⟨u, hne⟩ | ⟨hm, hne⟩
-  · apply hne
-    dsimp only [canonicalizeSyndrome]
-    rw [ite_eq_left huv]
-    rfl
-  · apply hne
-    dsimp only [canonicalizeSyndrome]
-    rw [ite_eq_left huv]
-    rfl
-  · exact hne rfl
-  · apply hne
-    dsimp only [canonicalizeSyndrome]
-    rw [ite_eq_left hm]
-    rfl
 
 /-- Существование канонического представителя: всякая кососимметрическая матрица
     `X : Mat (2 * m)` при `2 ≤ m` с неподвижным относительно `canonicalizeSyndrome m`
