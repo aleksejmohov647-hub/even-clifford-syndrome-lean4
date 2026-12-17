@@ -826,3 +826,114 @@ theorem four_skew_in_generated (m : Nat) (hm : 2 ≤ m) (X : Mat (2 * m))
   · dsimp only [Xm]; rw [comp_comp i, comp_comp j]; omega
   · rw [hXm_anti u]; omega
   · exact hmod4 Xm (fun u => by rw [hXm_anti u]; omega)
+
+/-- Координатный синдром кососимметрической матрицы `X : Mat (2 * m)`
+    относительно подрешётки `InGeneratedLattice m`. -/
+structure SyndromeData (m : Nat) where
+  pairDiff : Fin (2 * m) → Fin (2 * m) → Int
+  antiMod2 : Fin (2 * m) → Int
+  tauMod4 : Int
+
+/-- Вычисление синдрома `SyndromeData m` для матрицы `X : Mat (2 * m)`. -/
+def syndromeOf (m : Nat) (X : Mat (2 * m)) : SyndromeData m where
+  pairDiff x y := (X x y - X (comp x) (comp y)) % 2
+  antiMod2 u := X u (comp u) % 2
+  tauMod4 := tauM m X % 4
+
+/-- Точный двоичный логарифм индекса подрешётки `InGeneratedLattice m`
+    в решётке целочисленных кососимметрических матриц размера `(2 * m) × (2 * m)`:
+    `m * (m - 1)` битов на орбитах внеосевых пар, `m` битов чётности антидиагонали
+    и `1` дополнительный бит из условия `tauM m X % 4 = 0` (при чётной антидиагонали). -/
+def quotientIndexLog2 (m : Nat) : Nat :=
+  m * (m - 1) + m + 1
+
+/-- Тождество `quotientIndexLog2 m = m * m + 1` для всех `m ≥ 1`. -/
+theorem quotientIndexLog2_eq_sq_add_one (m : Nat) (hm : 1 ≤ m) :
+    quotientIndexLog2 m = m * m + 1 := by
+  unfold quotientIndexLog2
+  cases m with
+  | zero => omega
+  | succ k =>
+    have hk : (k + 1) * k + (k + 1) = (k + 1) * (k + 1) := by
+      rw [Nat.mul_add, Nat.mul_one]
+    rw [Nat.add_sub_cancel, hk]
+
+/-- Для `m = 7` (матрицы `14 × 14`, алгебра `so(14)` для `Cl(4, 0)`)
+    двоичный логарифм индекса равен `7 * (7 - 1) + 7 + 1 = 50`. -/
+theorem cl40_index_log2_eq_50 : quotientIndexLog2 7 = 50 := by
+  decide
+
+/-- Для кососимметрической матрицы `X : Mat (2 * m)` при `m ≥ 2` синдром `syndromeOf m X`
+    зануляется тогда и только тогда, когда `X ∈ InGeneratedLattice m`. -/
+theorem syndromeOf_zero_iff_inGenerated (m : Nat) (hm : 2 ≤ m) (X : Mat (2 * m))
+    (hSkew : IsSkew X) :
+    ((∀ x y : Fin (2 * m), (syndromeOf m X).pairDiff x y = 0) ∧
+     (∀ u : Fin (2 * m), (syndromeOf m X).antiMod2 u = 0) ∧
+     (syndromeOf m X).tauMod4 = 0) ↔
+    InGeneratedLattice m X := by
+  constructor
+  · rintro ⟨hPair, hAntiEven, hTau4⟩
+    have hOff : InGeneratedLattice m
+        (sumMat m m (fun v => sumMat m v (fun u => offdiagBlock m X u v))) := by
+      apply sumMat_in_generated m hm m
+      intro v hvm
+      apply sumMat_in_generated m hm v
+      intro u huv
+      exact offdiagBlock_in_generated m X u v huv hvm
+        (hPair ⟨u, by omega⟩ ⟨v, by omega⟩)
+        (by
+          have h2 := hPair ⟨u, by omega⟩ (comp ⟨v, by omega⟩)
+          dsimp only [syndromeOf] at h2
+          rw [comp_comp] at h2
+          exact h2)
+    let d : Nat → Int := fun u =>
+      if hu : u < m then X ⟨u, by omega⟩ (comp ⟨u, by omega⟩) else 0
+    let k : Nat → Int := fun u => d u / 2
+    have hd_eq : ∀ u, d u = 2 * k u := by
+      intro u
+      dsimp only [k, d]
+      by_cases hu : u < m
+      · rw [dite_eq_left hu]
+        have he := hAntiEven ⟨u, by omega⟩
+        dsimp only [syndromeOf] at he
+        omega
+      · rw [dite_eq_right hu]
+        omega
+    have htau_eq : tauM m X = 2 * sumNat m k := by
+      unfold tauM
+      have hstep : ∀ r, r ≤ m →
+          sumNat r (fun u => if hu : u < 2 * m then X ⟨u, hu⟩ ⟨2 * m - 1 - u, by omega⟩ else 0) =
+          2 * sumNat r k := by
+        intro r hr
+        induction r with
+        | zero => unfold sumNat; omega
+        | succ n ih =>
+          have hnm : n < m := by omega
+          simp only [sumNat]
+          rw [ih (by omega), dite_eq_left (by omega)]
+          have hcomp : (⟨2 * m - 1 - n, by omega⟩ : Fin (2 * m)) = comp ⟨n, by omega⟩ :=
+            Fin.ext (by dsimp [comp])
+          have hdn : X ⟨n, by omega⟩ (comp ⟨n, by omega⟩) = 2 * k n := by
+            have h1 := hd_eq n
+            dsimp only [d] at h1
+            rw [dite_eq_left hnm] at h1
+            exact h1
+          rw [hcomp, hdn]
+          omega
+      exact hstep m (Nat.le_refl m)
+    dsimp only [syndromeOf] at hTau4
+    have hk_sum_even : sumNat m k % 2 = 0 := by omega
+    have hAnti : InGeneratedLattice m (antidiagSum m d m) := by
+      have hmat : antidiagSum m d m = antidiagSum m (fun u => 2 * k u) m :=
+        congrArg (fun f => antidiagSum m f m) (funext hd_eq)
+      rw [hmat]
+      exact even_antidiag_sum_in_generated m hm k hk_sum_even
+    rw [← reconstructFromBlocks_eq_self m X hSkew]
+    exact InGeneratedLattice.add hOff hAnti
+  · intro hGen
+    have hInv : InLatticeInv m X :=
+      (inGeneratedLattice_iff_inLatticeInv m hm X).mp hGen
+    rcases latticeInv_coords m X hInv with ⟨_, hPair, hAntiEven, hTau4⟩
+    exact ⟨hPair, hAntiEven, hTau4⟩
+
+end EvenClifford05ExactQuotient
