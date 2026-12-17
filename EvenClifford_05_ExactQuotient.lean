@@ -546,3 +546,63 @@ theorem offdiagBlock_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
         ite_eq_right (hz xu (comp xv) (Or.inl rfl) (Or.inr rfl)),
         ite_eq_right (hz (comp xu) xv (Or.inr rfl) (Or.inl rfl))]
     omega
+
+/-- Сумма `sumNat k f` равна `0`, если все слагаемые при `r < k` равны `0`. -/
+theorem sumNat_eq_zero_of_all_zero (k : Nat) (f : Nat → Int)
+    (hf : ∀ r, r < k → f r = 0) : sumNat k f = 0 := by
+  induction k with
+  | zero => rfl
+  | succ n ih =>
+    simp only [sumNat]
+    rw [ih (fun r hr => hf r (Nat.lt_succ_of_lt hr)),
+        hf n (Nat.lt_succ_self n), Int.add_zero]
+
+/-- Если `a < b < m` и неупорядоченная пара `{pairRep m i, pairRep m j}`
+    совпадает с `{a, b}`, то двойная сумма `off` равна `X i j`. -/
+private theorem offdiag_sum_hit (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
+    (i j : Fin (2 * m)) (a b : Nat) (hab : a < b) (hbm : b < m)
+    (hpair : (pairRep m i = a ∧ pairRep m j = b) ∨
+             (pairRep m i = b ∧ pairRep m j = a)) :
+    sumNat m (fun v => sumNat v (fun u => offdiagBlock m X u v i j)) = X i j := by
+  rw [sumNat_single m b _ hbm]
+  · rw [sumNat_single b a _ hab]
+    · rw [offdiagBlock_apply_skew m X hSkew a b hab hbm i j, ite_eq_left hpair]
+    · intro u hu hua
+      rw [offdiagBlock_apply_skew m X hSkew u b hu hbm i j, ite_eq_right]
+      rintro (⟨hi, hj⟩ | ⟨hi, hj⟩) <;> rcases hpair with ⟨hpa, hpb⟩ | ⟨hpb, hpa⟩ <;> omega
+  · intro v hv hvb
+    apply sumNat_eq_zero_of_all_zero
+    intro u hu
+    rw [offdiagBlock_apply_skew m X hSkew u v hu hv i j, ite_eq_right]
+    rintro (⟨hi, hj⟩ | ⟨hi, hj⟩) <;> rcases hpair with ⟨hpa, hpb⟩ | ⟨hpb, hpa⟩ <;> omega
+
+/-- Двойная сумма по `0 ≤ u < v < m` от `offdiagBlock m X u v i j`
+    равна `X i j` при `pairRep m i ≠ pairRep m j` и `0` при равенстве. -/
+theorem offdiag_sum_apply_skew (m : Nat) (X : Mat (2 * m)) (hSkew : IsSkew X)
+    (i j : Fin (2 * m)) :
+    sumMat m m (fun v => sumMat m v (fun u => offdiagBlock m X u v)) i j =
+      if pairRep m i ≠ pairRep m j then X i j else 0 := by
+  rw [sumMat_apply]
+  have hinner : ∀ v, v < m →
+      sumMat m v (fun u => offdiagBlock m X u v) i j =
+        sumNat v (fun u => offdiagBlock m X u v i j) :=
+    fun v _ => sumMat_apply m v (fun u => offdiagBlock m X u v) i j
+  rw [sumNat_congr m _ _ hinner]
+  have hpi : pairRep m i < m := pairRep_lt m i
+  have hpj : pairRep m j < m := pairRep_lt m j
+  by_cases hne : pairRep m i ≠ pairRep m j
+  · rw [ite_eq_left hne]
+    by_cases hlt : pairRep m i < pairRep m j
+    · exact offdiag_sum_hit m X hSkew i j (pairRep m i) (pairRep m j) hlt hpj
+        (Or.inl ⟨rfl, rfl⟩)
+    · have hgt : pairRep m j < pairRep m i := by omega
+      exact offdiag_sum_hit m X hSkew i j (pairRep m j) (pairRep m i) hgt hpi
+        (Or.inr ⟨rfl, rfl⟩)
+  · rw [ite_eq_right hne]
+    have heq : pairRep m i = pairRep m j := by omega
+    apply sumNat_eq_zero_of_all_zero
+    intro v hv
+    apply sumNat_eq_zero_of_all_zero
+    intro u hu
+    rw [offdiagBlock_apply_skew m X hSkew u v hu hv i j, ite_eq_right]
+    rintro (⟨hi, hj⟩ | ⟨hi, hj⟩) <;> omega
