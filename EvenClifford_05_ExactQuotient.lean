@@ -2425,4 +2425,168 @@ theorem length_packBitSyndrome (m : Nat) (b : BitSyndrome m) :
     length_packVec m b.antiBit m (Nat.le_refl m)]
   exact bitSyndrome_slot_count_eq_quotientIndexLog2 m
 
-end AuditModule4
+section AuditModule5
+
+/-- Если `a₁ ++ b₁ = a₂ ++ b₂` и `a₁.length = a₂.length`, то `a₁ = a₂ ∧ b₁ = b₂`. -/
+theorem append_eq_of_length_eq {α : Type _} {a₁ b₁ a₂ b₂ : List α}
+    (hlen : a₁.length = a₂.length) (h : a₁ ++ b₁ = a₂ ++ b₂) :
+    a₁ = a₂ ∧ b₁ = b₂ := by
+  induction a₁ generalizing a₂ with
+  | nil =>
+    cases a₂ with
+    | nil => exact ⟨rfl, h⟩
+    | cons _ _ => cases hlen
+  | cons x xs ih =>
+    cases a₂ with
+    | nil => cases hlen
+    | cons y ys =>
+      simp only [List.length_cons, Nat.succ.injEq] at hlen
+      simp only [List.cons_append, List.cons.injEq] at h
+      obtain ⟨hxs, hb⟩ := ih hlen h.2
+      exact ⟨by rw [h.1, hxs], hb⟩
+
+/-- Совпадение `packVec m g₁ r hr = packVec m g₂ r hr` равносильно совпадению
+    `g₁` и `g₂` на всех индексах `i < r`. -/
+theorem packVec_eq_iff (m : Nat) (g₁ g₂ : Fin m → Bool) :
+    ∀ (r : Nat) (hr : r ≤ m),
+      packVec m g₁ r hr = packVec m g₂ r hr ↔
+        ∀ (i : Nat) (hi : i < r),
+          g₁ ⟨i, Nat.lt_of_lt_of_le hi hr⟩ = g₂ ⟨i, Nat.lt_of_lt_of_le hi hr⟩
+  | 0, _ => by
+    constructor
+    · intro _ i hi; cases hi
+    · intro _; rfl
+  | r + 1, hr => by
+    constructor
+    · intro heq i hi
+      have hlen :
+          (packVec m g₁ r (Nat.le_of_succ_le hr)).length =
+            (packVec m g₂ r (Nat.le_of_succ_le hr)).length := by
+        rw [length_packVec, length_packVec]
+      obtain ⟨hpre, hlast⟩ := append_eq_of_length_eq hlen heq
+      simp only [List.cons.injEq, and_true] at hlast
+      cases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hi) with
+      | inl hieq =>
+        simpa [hieq] using hlast
+      | inr hir =>
+        exact (packVec_eq_iff m g₁ g₂ r (Nat.le_of_succ_le hr)).mp hpre i hir
+    · intro hpt
+      simp only [packVec]
+      have hpre :
+          packVec m g₁ r (Nat.le_of_succ_le hr) =
+            packVec m g₂ r (Nat.le_of_succ_le hr) :=
+        (packVec_eq_iff m g₁ g₂ r (Nat.le_of_succ_le hr)).mpr
+          (fun i hi => hpt i (Nat.lt_succ_of_lt hi))
+      have hlast :
+          g₁ ⟨r, Nat.lt_of_succ_le hr⟩ = g₂ ⟨r, Nat.lt_of_succ_le hr⟩ :=
+        hpt r (Nat.lt_succ_self r)
+      rw [hpre, hlast]
+
+/-- Совпадение `packTriCol m f₁ j hj k hk = packTriCol m f₂ j hj k hk`
+    равносильно совпадению `f₁ ⟨i, _⟩ ⟨j, hj⟩ = f₂ ⟨i, _⟩ ⟨j, hj⟩` при `i < k`. -/
+theorem packTriCol_eq_iff (m : Nat) (f₁ f₂ : Fin m → Fin m → Bool)
+    (j : Nat) (hj : j < m) :
+    ∀ (k : Nat) (hk : k ≤ j),
+      packTriCol m f₁ j hj k hk = packTriCol m f₂ j hj k hk ↔
+        ∀ (i : Nat) (hi : i < k),
+          f₁ ⟨i, Nat.lt_trans (Nat.lt_of_lt_of_le hi hk) hj⟩ ⟨j, hj⟩ =
+            f₂ ⟨i, Nat.lt_trans (Nat.lt_of_lt_of_le hi hk) hj⟩ ⟨j, hj⟩
+  | 0, _ => by
+    constructor
+    · intro _ i hi; cases hi
+    · intro _; rfl
+  | k + 1, hk => by
+    constructor
+    · intro heq i hi
+      have hlen :
+          (packTriCol m f₁ j hj k (Nat.le_of_succ_le hk)).length =
+            (packTriCol m f₂ j hj k (Nat.le_of_succ_le hk)).length := by
+        rw [length_packTriCol, length_packTriCol]
+      obtain ⟨hpre, hlast⟩ := append_eq_of_length_eq hlen heq
+      simp only [List.cons.injEq, and_true] at hlast
+      cases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hi) with
+      | inl hieq =>
+        simpa [hieq] using hlast
+      | inr hik =>
+        exact (packTriCol_eq_iff m f₁ f₂ j hj k (Nat.le_of_succ_le hk)).mp hpre i hik
+    · intro hpt
+      simp only [packTriCol]
+      have hpre :
+          packTriCol m f₁ j hj k (Nat.le_of_succ_le hk) =
+            packTriCol m f₂ j hj k (Nat.le_of_succ_le hk) :=
+        (packTriCol_eq_iff m f₁ f₂ j hj k (Nat.le_of_succ_le hk)).mpr
+          (fun i hi => hpt i (Nat.lt_succ_of_lt hi))
+      have hlast :
+          f₁ ⟨k, Nat.lt_trans hk hj⟩ ⟨j, hj⟩ = f₂ ⟨k, Nat.lt_trans hk hj⟩ ⟨j, hj⟩ :=
+        hpt k (Nat.lt_succ_self k)
+      rw [hpre, hlast]
+
+/-- Совпадение `packTri m f₁ r hr = packTri m f₂ r hr` равносильно совпадению
+    `f₁` и `f₂` на всех строго верхнетреугольных парах `i < j < r`. -/
+theorem packTri_eq_iff (m : Nat) (f₁ f₂ : Fin m → Fin m → Bool) :
+    ∀ (r : Nat) (hr : r ≤ m),
+      packTri m f₁ r hr = packTri m f₂ r hr ↔
+        ∀ (i j : Nat) (hij : i < j) (hjr : j < r),
+          f₁ ⟨i, Nat.lt_of_lt_of_le (Nat.lt_trans hij hjr) hr⟩
+             ⟨j, Nat.lt_of_lt_of_le hjr hr⟩ =
+          f₂ ⟨i, Nat.lt_of_lt_of_le (Nat.lt_trans hij hjr) hr⟩
+             ⟨j, Nat.lt_of_lt_of_le hjr hr⟩
+  | 0, _ => by
+    constructor
+    · intro _ _ _ _ hjr; cases hjr
+    · intro _; rfl
+  | r + 1, hr => by
+    constructor
+    · intro heq i j hij hjr
+      have hlen :
+          (packTri m f₁ r (Nat.le_of_succ_le hr)).length =
+            (packTri m f₂ r (Nat.le_of_succ_le hr)).length := by
+        rw [length_packTri, length_packTri]
+      obtain ⟨hpre, hcol⟩ := append_eq_of_length_eq hlen heq
+      cases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hjr) with
+      | inl hjeq =>
+        have hir : i < r := by simpa [hjeq] using hij
+        have hval :=
+          (packTriCol_eq_iff m f₁ f₂ r (Nat.lt_of_succ_le hr) r (Nat.le_refl r)).mp
+            hcol i hir
+        simpa [hjeq] using hval
+      | inr hjr' =>
+        exact (packTri_eq_iff m f₁ f₂ r (Nat.le_of_succ_le hr)).mp hpre i j hij hjr'
+    · intro hpt
+      simp only [packTri]
+      have hpre :
+          packTri m f₁ r (Nat.le_of_succ_le hr) =
+            packTri m f₂ r (Nat.le_of_succ_le hr) :=
+        (packTri_eq_iff m f₁ f₂ r (Nat.le_of_succ_le hr)).mpr
+          (fun i j hij hjr => hpt i j hij (Nat.lt_succ_of_lt hjr))
+      have hcol :
+          packTriCol m f₁ r (Nat.lt_of_succ_le hr) r (Nat.le_refl r) =
+            packTriCol m f₂ r (Nat.lt_of_succ_le hr) r (Nat.le_refl r) :=
+        (packTriCol_eq_iff m f₁ f₂ r (Nat.lt_of_succ_le hr) r (Nat.le_refl r)).mpr
+          (fun i hi => hpt i r hi (Nat.lt_succ_self r))
+      rw [hpre, hcol]
+
+/-- Следствие для полного вектора `g₁, g₂ : Fin m → Bool`. -/
+theorem packVec_full_eq_iff (m : Nat) (g₁ g₂ : Fin m → Bool) :
+    packVec m g₁ m (Nat.le_refl m) = packVec m g₂ m (Nat.le_refl m) ↔
+      ∀ i : Fin m, g₁ i = g₂ i := by
+  rw [packVec_eq_iff m g₁ g₂ m (Nat.le_refl m)]
+  constructor
+  · intro h i
+    exact h i.val i.isLt
+  · intro h i hi
+    exact h ⟨i, hi⟩
+
+/-- Следствие для полного строго верхнего треугольника `i.val < j.val`. -/
+theorem packTri_full_eq_iff (m : Nat) (f₁ f₂ : Fin m → Fin m → Bool) :
+    packTri m f₁ m (Nat.le_refl m) = packTri m f₂ m (Nat.le_refl m) ↔
+      ∀ i j : Fin m, i.val < j.val → f₁ i j = f₂ i j := by
+  rw [packTri_eq_iff m f₁ f₂ m (Nat.le_refl m)]
+  constructor
+  · intro h i j hij
+    exact h i.val j.val hij j.isLt
+  · intro h i j hij hjr
+    exact h ⟨i, Nat.lt_trans hij hjr⟩ ⟨j, hjr⟩ hij
+
+end AuditModule5
+
