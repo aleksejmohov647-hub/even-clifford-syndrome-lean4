@@ -56,6 +56,64 @@ jobs:
             [ -f "$LEAN_STDLIB/${rel}.olean" ] || [ -d "$LEAN_STDLIB/${rel}" ]
           }
 
+          check_no_holes() {
+            python3 - "$1" <<'PY'
+          import re, sys
+
+          path = sys.argv[1]
+          text = open(path, encoding="utf-8").read()
+          out = []
+          i, n, depth = 0, len(text), 0
+          in_str = False
+          while i < n:
+              c = text[i]
+              nxt = text[i + 1] if i + 1 < n else ""
+              if depth > 0:
+                  if c == "/" and nxt == "-":
+                      depth += 1
+                      i += 2
+                  elif c == "-" and nxt == "/":
+                      depth -= 1
+                      i += 2
+                  else:
+                      if c == "\n":
+                          out.append("\n")
+                      i += 1
+              elif in_str:
+                  if c == "\\" and i + 1 < n:
+                      i += 2
+                  elif c == '"':
+                      in_str = False
+                      i += 1
+                  else:
+                      if c == "\n":
+                          out.append("\n")
+                      i += 1
+              else:
+                  if c == "/" and nxt == "-":
+                      depth = 1
+                      i += 2
+                  elif c == "-" and nxt == "-":
+                      while i < n and text[i] != "\n":
+                          i += 1
+                  elif c == '"':
+                      in_str = True
+                      i += 1
+                  else:
+                      out.append(c)
+                      i += 1
+
+          code = "".join(out)
+          hits = []
+          for lineno, line in enumerate(code.splitlines(), 1):
+              if re.match(r"^\s*axiom\b", line) or re.search(r"\b(sorry|admit)\b", line):
+                  hits.append(f"{path}:{lineno}: {line.strip()}")
+          if hits:
+              print("\n".join(hits))
+              sys.exit(1)
+          PY
+          }
+
           build_module() {
             local mod="$1"
             local src="${MODULE_PATH[$mod]:-}"
@@ -102,7 +160,7 @@ jobs:
           echo "### Lean 4 Verification Report" >> "$GITHUB_STEP_SUMMARY"
 
           for file in "${FILES[@]}"; do
-            if grep -nE "^[[:space:]]*axiom\b|\b(sorry|admit)\b" "$file"; then
+            if ! check_no_holes "$file"; then
               echo "- FAIL (sorry/admit/axiom): \`$file\`" >> "$GITHUB_STEP_SUMMARY"
               FAILED=1
               continue
