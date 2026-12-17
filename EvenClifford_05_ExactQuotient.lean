@@ -1663,4 +1663,93 @@ theorem canonicalizeSyndrome_eq_of_witnessMatrix_eq {m : Nat} {b₁ b₂ : BitSy
   · rw [heq] at hne
     exact hne rfl
 
+/-- Различие канонических битов влечёт различие `syndromeOf` на `witnessMatrix`. -/
+theorem syndromeOf_witnessMatrix_ne_of_canonicalDiff {m : Nat} {b₁ b₂ : BitSyndrome m}
+    (hcan : CanonicalDiff m b₁ b₂) :
+    syndromeOf m (witnessMatrix m b₁) ≠ syndromeOf m (witnessMatrix m b₂) := by
+  have r₁ := witnessMatrix_recovers_bits m b₁
+  have r₂ := witnessMatrix_recovers_bits m b₂
+  intro heq
+  rcases hcan with ⟨u, v, huv, hne⟩ | ⟨u, v, huv, hne⟩ | ⟨u, hne⟩ | ⟨hm, hne⟩
+  · have h := congrFun (congrFun (congrArg SyndromeData.pairDiff heq)
+      ⟨u.val, by omega⟩) ⟨v.val, by omega⟩
+    dsimp only [syndromeOf] at h
+    have hcu : comp (⟨u.val, by omega⟩ : Fin (2 * m)) =
+        ⟨2 * m - 1 - u.val, by omega⟩ := Fin.ext rfl
+    have hcv : comp (⟨v.val, by omega⟩ : Fin (2 * m)) =
+        ⟨2 * m - 1 - v.val, by omega⟩ := Fin.ext rfl
+    rw [hcu, hcv, (r₁.1 u v huv).1, (r₁.1 u v huv).2,
+        (r₂.1 u v huv).1, (r₂.1 u v huv).2] at h
+    cases hb₁ : b₁.pairUpper u v <;> cases hb₂ : b₂.pairUpper u v
+    · exact hne (hb₁.trans hb₂.symm)
+    · simp [boolToInt] at h
+    · simp [boolToInt] at h
+    · exact hne (hb₁.trans hb₂.symm)
+  · have h := congrFun (congrFun (congrArg SyndromeData.pairDiff heq)
+      ⟨u.val, by omega⟩) ⟨2 * m - 1 - v.val, by omega⟩
+    dsimp only [syndromeOf] at h
+    have hcu : comp (⟨u.val, by omega⟩ : Fin (2 * m)) =
+        ⟨2 * m - 1 - u.val, by omega⟩ := Fin.ext rfl
+    have hcv : comp (⟨2 * m - 1 - v.val, by omega⟩ : Fin (2 * m)) =
+        ⟨v.val, by omega⟩ := Fin.ext (by dsimp [comp]; omega)
+    rw [hcu, hcv, (r₁.2.1 u v huv).1, (r₁.2.1 u v huv).2,
+        (r₂.2.1 u v huv).1, (r₂.2.1 u v huv).2] at h
+    cases hb₁ : b₁.pairCross u v <;> cases hb₂ : b₂.pairCross u v
+    · exact hne (hb₁.trans hb₂.symm)
+    · simp [boolToInt] at h
+    · simp [boolToInt] at h
+    · exact hne (hb₁.trans hb₂.symm)
+  · have h := congrFun (congrArg SyndromeData.antiMod2 heq) ⟨u.val, by omega⟩
+    dsimp only [syndromeOf] at h
+    have hcu : comp (⟨u.val, by omega⟩ : Fin (2 * m)) =
+        ⟨2 * m - 1 - u.val, by omega⟩ := Fin.ext rfl
+    rw [hcu, r₁.2.2.1 u, r₂.2.2.1 u] at h
+    cases hb₁ : b₁.antiBit u <;> cases hb₂ : b₂.antiBit u
+    · exact hne (hb₁.trans hb₂.symm)
+    · simp [boolToInt] at h
+    · simp [boolToInt] at h
+    · exact hne (hb₁.trans hb₂.symm)
+  · rcases fin_bool_all_eq_or_exists_ne m m (Nat.le_refl m) b₁.antiBit b₂.antiBit with
+      hAeq | ⟨u, hu⟩
+    · have ht := congrArg SyndromeData.tauMod4 heq
+      dsimp only [syndromeOf] at ht
+      rw [r₁.2.2.2, r₂.2.2.2] at ht
+      have hsum := sumNat_congr_lt m
+        (fun k => if hk : k < m then boolToInt (b₁.antiBit ⟨k, hk⟩) else 0)
+        (fun k => if hk : k < m then boolToInt (b₂.antiBit ⟨k, hk⟩) else 0)
+        (fun k hk => by
+          have hkfin : (⟨k, hk⟩ : Fin m) = ⟨k, by omega⟩ := Fin.ext rfl
+          simp only [hk, dite_true, hkfin, hAeq k hk])
+      rw [hsum] at ht
+      simp only [hm, ite_true] at ht
+      cases hb₁ : b₁.tauBit <;> cases hb₂ : b₂.tauBit
+      · exact hne (hb₁.trans hb₂.symm)
+      · simp only [boolToInt] at ht; omega
+      · simp only [boolToInt] at ht; omega
+      · exact hne (hb₁.trans hb₂.symm)
+    · have h := congrFun (congrArg SyndromeData.antiMod2 heq) ⟨u.val, by omega⟩
+      dsimp only [syndromeOf] at h
+      have hcu : comp (⟨u.val, by omega⟩ : Fin (2 * m)) =
+          ⟨2 * m - 1 - u.val, by omega⟩ := Fin.ext rfl
+      rw [hcu, r₁.2.2.1 u, r₂.2.2.1 u] at h
+      cases hb₁ : b₁.antiBit u <;> cases hb₂ : b₂.antiBit u
+      · exact hu (hb₁.trans hb₂.symm)
+      · simp [boolToInt] at h
+      · simp [boolToInt] at h
+      · exact hu (hb₁.trans hb₂.symm)
+
+/-- Итоговое разделение смежных классов: при `m ≥ 2` различные нормализованные
+    синдромы задают матрицы `witnessMatrix`, разность которых не лежит в
+    `InGeneratedLattice m`. -/
+theorem witnessMatrix_not_in_same_coset {m : Nat} (hm : 2 ≤ m) {b₁ b₂ : BitSyndrome m}
+    (hne : canonicalizeSyndrome m b₁ ≠ canonicalizeSyndrome m b₂) :
+    ¬ InGeneratedLattice m (matSub (witnessMatrix m b₁) (witnessMatrix m b₂)) := by
+  intro hmem
+  have hsyn := (coset_eq_iff_syndromeOf_eq m hm
+    (witnessMatrix m b₁) (witnessMatrix m b₂)
+    (isSkew_witnessMatrix m b₁) (isSkew_witnessMatrix m b₂)).mp hmem
+  exact syndromeOf_witnessMatrix_ne_of_canonicalDiff
+    (canonicalDiff_of_canonicalize_ne hne) hsyn
+
 end EvenClifford05ExactQuotient
+
