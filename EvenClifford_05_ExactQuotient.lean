@@ -2203,7 +2203,7 @@ theorem decodeBitSyndrome_repMatrix (m : Nat) (b : BitSyndrome m) :
   · apply hne
     dsimp only [decodeBitSyndrome, canonicalizeSyndrome]
     rw [ite_eq_left hm, ite_eq_left hm, htau, ite_eq_left hm]
-    cases b.tauBit <;> simp [boolToInt]
+    cases b.tauBit <;> simp [boolToInt] <;> omega
 
 end EvenClifford05ExactQuotient
 
