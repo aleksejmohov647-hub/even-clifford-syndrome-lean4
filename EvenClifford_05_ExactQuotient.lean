@@ -361,26 +361,30 @@ theorem F_apply_of_ne {N : Nat} (a b i j : Fin N) (hab : a ≠ b) :
       if a = i ∧ b = j then 1 else 0 := by
     rw [fin_bne_true hab]
     by_cases hai : a = i <;> by_cases hbj : b = j
-    · rw [fin_beq_true hai, fin_beq_true hbj, if_pos ⟨hai, hbj⟩]; rfl
-    · rw [fin_beq_true hai, fin_beq_false hbj, if_neg (fun h => hbj h.2)]; rfl
-    · rw [fin_beq_false hai, fin_beq_true hbj, if_neg (fun h => hai h.1)]; rfl
-    · rw [fin_beq_false hai, fin_beq_false hbj, if_neg (fun h => hai h.1)]; rfl
+    · rw [fin_beq_true hai, fin_beq_true hbj, ite_eq_left ⟨hai, hbj⟩]; rfl
+    · rw [fin_beq_true hai, fin_beq_false hbj, ite_eq_right (fun h => hbj h.2)]; rfl
+    · rw [fin_beq_false hai, fin_beq_true hbj, ite_eq_right (fun h => hai h.1)]; rfl
+    · rw [fin_beq_false hai, fin_beq_false hbj, ite_eq_right (fun h => hai h.1)]; rfl
   have ht2 : b2i ((a != b) && (b == i) && (a == j)) =
       if b = i ∧ a = j then 1 else 0 := by
     rw [fin_bne_true hab]
     by_cases hbi : b = i <;> by_cases haj : a = j
-    · rw [fin_beq_true hbi, fin_beq_true haj, if_pos ⟨hbi, haj⟩]; rfl
-    · rw [fin_beq_true hbi, fin_beq_false haj, if_neg (fun h => haj h.2)]; rfl
-    · rw [fin_beq_false hbi, fin_beq_true haj, if_neg (fun h => hbi h.1)]; rfl
-    · rw [fin_beq_false hbi, fin_beq_false haj, if_neg (fun h => hbi h.1)]; rfl
+    · rw [fin_beq_true hbi, fin_beq_true haj, ite_eq_left ⟨hbi, haj⟩]; rfl
+    · rw [fin_beq_true hbi, fin_beq_false haj, ite_eq_right (fun h => haj h.2)]; rfl
+    · rw [fin_beq_false hbi, fin_beq_true haj, ite_eq_right (fun h => hbi h.1)]; rfl
+    · rw [fin_beq_false hbi, fin_beq_false haj, ite_eq_right (fun h => hbi h.1)]; rfl
   unfold F
   rw [ht1, ht2]
   by_cases h1 : a = i ∧ b = j
   · have h2 : ¬ (b = i ∧ a = j) := fun h => hab (h1.1.trans h.1.symm)
-    rw [if_pos h1, if_neg h2, if_pos h1]; rfl
+    rw [ite_eq_left h1, ite_eq_right h2, ite_eq_left h1]
+    omega
   · by_cases h2 : b = i ∧ a = j
-    · rw [if_neg h1, if_pos h2, if_neg h1, if_pos h2]; rfl
-    · rw [if_neg h1, if_neg h2, if_neg h1, if_neg h2]; rfl
+    · rw [ite_eq_right h1, ite_eq_right h1, ite_eq_left h2, ite_eq_left h2]
+      omega
+    · rw [ite_eq_right h1, ite_eq_right h1, ite_eq_right h2, ite_eq_right h2]
+      omega
+
 
 /-- Для кососимметрической `X` и `a ≠ b` произведение `X a b * F a b i j`
     равно `X i j` на неупорядоченной паре `{a, b}` и `0` вне её. -/
