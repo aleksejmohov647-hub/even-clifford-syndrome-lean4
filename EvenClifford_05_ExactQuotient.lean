@@ -2204,22 +2204,18 @@ theorem decodeBitSyndrome_repMatrix (m : Nat) (b : BitSyndrome m) :
     dsimp only [decodeBitSyndrome, canonicalizeSyndrome]
     rw [ite_eq_left hm, ite_eq_left hm, htau, ite_eq_left hm]
     cases b.tauBit <;> simp [boolToInt] <;> omega
-/-- На каноническом битовом синдроме нормализация `canonicalizeSyndrome m`
-
 /-- Существование канонического представителя: всякая кососимметрическая матрица
-    `X : Mat (2 * m)` при `2 ≤ m` с неподвижным относительно `canonicalizeSyndrome m`
-    синдромом отличается от `repMatrix m (decodeBitSyndrome m X)` на элемент
-    порождённой решётки `InGeneratedLattice m`. -/
+    `X : Mat (2 * m)` при `2 ≤ m` отличается от
+    `repMatrix m (decodeBitSyndrome m X)` на элемент порождённой решётки
+    `InGeneratedLattice m`. -/
 theorem matSub_repMatrix_decode_in_generated (m : Nat) (hm : 2 ≤ m)
-    (X : Mat (2 * m)) (hX : IsSkew X)
-    (hcanon : canonicalizeSyndrome m (decodeBitSyndrome m X) =
-      decodeBitSyndrome m X) :
+    (X : Mat (2 * m)) (hX : IsSkew X) :
     InGeneratedLattice m (matSub X (repMatrix m (decodeBitSyndrome m X))) := by
   apply (decodeBitSyndrome_eq_iff_coset m hm X
     (repMatrix m (decodeBitSyndrome m X)) hX
     (isSkew_repMatrix m (decodeBitSyndrome m X))).mp
   rw [decodeBitSyndrome_repMatrix m (decodeBitSyndrome m X)]
-  exact hcanon.symm
+  exact (canonicalizeSyndrome_eq_self (decodeBitSyndrome_isCanonical m X)).symm
 
 /-- Единственность канонического представителя: если разность двух матриц
     `repMatrix m b₁` и `repMatrix m b₂` для канонических синдромов `b₁, b₂`
