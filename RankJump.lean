@@ -791,19 +791,58 @@ theorem matMul_projTwo_right {n : Nat} (A : WorkMat n)
 
 -- === [BLOCK 6a END] ===
 
--- === [BLOCK 6b START: Левое умножение, идемпотентность и сжатие дефекта] ===
+-- === [BLOCK 6b START: Трёхсторонняя двойственность, плоский 2×2-блок и симметрия] ===
 
-/-- Универсальное левое умножение `projTwo u v * B` (вывод через транспонирование и `projTwo_isSymMat`). -/
+/-- Общий принцип двойственности для любой симметрической матрицы `P` (`Pᵀ = P`):
+    левое умножение `P * B` совпадает с транспонированным правым умножением `(Bᵀ * P)ᵀ`. -/
+theorem matMul_sym_left_eq_right {n : Nat} {P : WorkMat n} (hP : IsSymMat P)
+    (B : WorkMat n) (x y : WorkIdx n) :
+    matMul P B x y = matMul (fun a b => B b a) P y x := by
+  have hsym : (fun a b => P b a) = P := by
+    funext a b; exact hP a b
+  rw [matMul_transpose_entry P B y x, hsym]
+
+/-- Левое умножение `projTwo u v * B` как следствие правого умножения (`matMul_projTwo_right`). -/
 theorem matMul_projTwo_left {n : Nat} (B : WorkMat n)
     (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
     matMul (projTwo u v) B x y =
       (if x = u then B u y else 0) + (if x = v then B v y else 0) := by
-  have hsym : (fun a b => projTwo u v b a) = projTwo u v := by
-    funext a b
-    exact projTwo_isSymMat u v a b
-  rw [matMul_transpose_entry (projTwo u v) B y x, hsym,
+  rw [matMul_sym_left_eq_right (projTwo_isSymMat u v) B x y,
       matMul_projTwo_right (fun a b => B b a) u v huv y x]
   rfl
+
+/-- Третья сторона — канонический 2×2-блок `P_{u,v} * B * P_{u,v}` в плоской форме по `(x, y)`. -/
+theorem matMul_projTwo_sandwich {n : Nat} (B : WorkMat n)
+    (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
+    matMul (projTwo u v) (matMul B (projTwo u v)) x y =
+      (if x = u ∧ y = u then B u u else 0) +
+      (if x = u ∧ y = v then B u v else 0) +
+      (if x = v ∧ y = u then B v u else 0) +
+      (if x = v ∧ y = v then B v v else 0) := by
+  rw [matMul_projTwo_left (matMul B (projTwo u v)) u v huv x y,
+      matMul_projTwo_right B u v huv u y,
+      matMul_projTwo_right B u v huv v y]
+  by_cases hxu : x = u
+  · by_cases hyu : y = u
+    · simp [hxu, hyu, huv]
+    · by_cases hyv : y = v
+      · simp [hxu, hyv, huv, huv.symm]
+      · simp [hxu, hyu, hyv, huv]
+  · by_cases hxv : x = v
+    · by_cases hyu : y = u
+      · simp [hxv, hyu, huv, huv.symm]
+      · by_cases hyv : y = v
+        · simp [hxv, hyv, huv.symm]
+        · simp [hxv, hyu, hyv, huv.symm]
+    · simp [hxu, hxv]
+
+/-- Сохранение симметричности при двустороннем сжатии `P_{u,v} * B * P_{u,v}`. -/
+theorem matMul_projTwo_sandwich_isSymMat {n : Nat} {B : WorkMat n}
+    (hB : IsSymMat B) (u v : WorkIdx n) (huv : u ≠ v) :
+    IsSymMat (fun x y => matMul (projTwo u v) (matMul B (projTwo u v)) x y) := by
+  intro x y
+  rw [matMul_projTwo_sandwich B u v huv y x, matMul_projTwo_sandwich B u v huv x y, hB u v]
+  simp only [and_comm]
 
 /-- Идемпотентность двухточечного проектора `P_{u,v} * P_{u,v} = P_{u,v}` (`u ≠ v`). -/
 theorem projTwo_idempotent {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
@@ -816,34 +855,6 @@ theorem projTwo_idempotent {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) (x y : Wo
     · simp [hyv, huv.symm]
     · simp [hyu, hyv]
 
-/-- Сжатие симметрической части `symPart M` проектором `P_{u,v}` на пару `{u, v}` (`u ≠ v`):
-    при нулевой диагонали на `{u, v}` и дефекте `M u v = 2 * eps`, `M v u = 0`
-    проекция `P_{u,v} * (symPart M) * P_{u,v}` точно равна `(2 * eps) • S_{u,v}`. -/
-theorem symPart_two_point_projection {n : Nat} (M : WorkMat n)
-    (u v : WorkIdx n) (huv : u ≠ v) (eps : Int)
-    (huu_val : M u u = 0) (hvv_val : M v v = 0)
-    (huv_val : M u v = 2 * eps) (hvu_val : M v u = 0) (x y : WorkIdx n) :
-    matMul (projTwo u v) (matMul (symPart M) (projTwo u v)) x y =
-      (2 * eps) * elemSym u v x y := by
-  rw [matMul_projTwo_left (matMul (symPart M) (projTwo u v)) u v huv x y,
-      matMul_projTwo_right (symPart M) u v huv u y,
-      matMul_projTwo_right (symPart M) u v huv v y]
-  dsimp [symPart, elemSym]
-  by_cases hxu : x = u
-  · by_cases hyu : y = u
-    · simp [hxu, hyu, huv, huu_val]
-    · by_cases hyv : y = v
-      · simp [hxu, hyv, huv, huv.symm, huv_val, hvu_val]
-      · simp [hxu, hyu, hyv, huv]
-  · by_cases hxv : x = v
-    · by_cases hyu : y = u
-      · simp [hxv, hyu, huv, huv.symm, huv_val, hvu_val]
-      · by_cases hyv : y = v
-        · simp [hxv, hyv, huv.symm, hvv_val]
-        · simp [hxv, hyu, hyv, huv.symm]
-    · simp [hxu, hxv]
-
 -- === [BLOCK 6b END] ===
 
 end CliffordOdd.RankJump
-
