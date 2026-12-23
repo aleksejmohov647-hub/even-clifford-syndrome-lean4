@@ -586,4 +586,105 @@ theorem mul_elemSym_elemSkew_full {n : Nat}
 
 -- === [BLOCK 3 END] ===
 
+-- === [BLOCK 4 START: Полный каскад so(W_n) → sl(W_n) → gl(W_n) и полный след] ===
+
+/-- Полный матричный след `Tr(M) = ∑_{k} M_{k, k}` на `W_n`. -/
+def matTrace {n : Nat} (M : WorkMat n) : Int :=
+  Fin.foldl (workDim n) (fun acc k => acc + M k k) 0
+
+/-- Полная картановская диагональ `[S_{u,v}, A_{u,v}] = 2(E_{v,v} - E_{u,u})` по всем `(x, y)`. -/
+theorem comm_elemSym_elemSkew_full {n : Nat}
+    (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
+    matComm (elemSym u v) (elemSkew u v) x y =
+      (if x = v ∧ y = v then 2 else 0) - (if x = u ∧ y = u then 2 else 0) := by
+  dsimp [matComm]
+  rw [matMul_skew_sym_entry (elemSkew_isSkewMat u v) (elemSym_isSymMat u v) x y,
+      mul_elemSym_elemSkew_full u v huv x y,
+      mul_elemSym_elemSkew_full u v huv y x]
+  by_cases h1 : x = v ∧ y = v
+  · have h2 : ¬ (y = u ∧ x = u) := fun h => huv (h.2.symm.trans h1.1)
+    simp [h1, h2]
+  · by_cases h2 : x = u ∧ y = u
+    · simp [h1, h2, huv]
+    · have h1' : ¬ (y = v ∧ x = v) := fun h => h1 ⟨h.2, h.1⟩
+      have h2' : ¬ (y = u ∧ x = u) := fun h => h2 ⟨h.2, h.1⟩
+      simp [h1, h2, h1', h2']
+
+/-- Квадрат `S_{u,v} * S_{u,v} = E_{u,u} + E_{v,v}` по всем координатам `(x, y)`. -/
+theorem elemSym_sq_full {n : Nat}
+    (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
+    matMul (elemSym u v) (elemSym u v) x y =
+      (if x = u ∧ y = u then 1 else 0) + (if x = v ∧ y = v then 1 else 0) := by
+  dsimp [matMul]
+  by_cases hxu : x = u
+  · rw [foldl_single_idx (workDim n) (fun k => elemSym u v x k * elemSym u v k y) v.val
+      (fun k hkv => by
+        have hne : k ≠ v := fun h => hkv (congrArg Fin.val h)
+        dsimp [elemSym]; simp [hxu, hne, huv]),
+      dite_eq_left v.isLt]
+    dsimp [elemSym]
+    by_cases hyu : y = u
+    · simp [hxu, hyu, huv]
+    · simp [hxu, hyu, huv, huv.symm]
+  · by_cases hxv : x = v
+    · rw [foldl_single_idx (workDim n) (fun k => elemSym u v x k * elemSym u v k y) u.val
+        (fun k hku => by
+          have hne : k ≠ u := fun h => hku (congrArg Fin.val h)
+          dsimp [elemSym]; simp [hxv, hne, huv.symm]),
+        dite_eq_left u.isLt]
+      dsimp [elemSym]
+      by_cases hyv : y = v
+      · simp [hxv, hyv, huv.symm]
+      · simp [hxv, hyv, huv, huv.symm]
+    · rw [foldl_all_zero (workDim n) _ (fun k => by
+        dsimp [elemSym]; simp [hxu, hxv])]
+      simp [hxu, hxv]
+
+/-- Полный след квадрата `Tr(S_{u,v}²) = 2 ≠ 0` по всему пространству `W_n` (выход из `sl` в `gl`). -/
+theorem matTrace_elemSym_sq {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) :
+    matTrace (matMul (elemSym u v) (elemSym u v)) = 2 := by
+  dsimp [matTrace]
+  have gen : ∀ (lim : Nat) (hlim : lim ≤ workDim n),
+      Fin.foldl lim (fun acc (k : Fin lim) =>
+        acc + matMul (elemSym u v) (elemSym u v)
+          ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩
+          ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩) 0 =
+      (if u.val < lim then 1 else 0) + (if v.val < lim then 1 else 0) := by
+    intro lim
+    induction lim with
+    | zero => intro _; simp [Fin.foldl]
+    | succ d ih =>
+      intro hlim
+      rw [Fin.foldl_succ_last]; simp only [Fin.val_castSucc, Fin.val_last]
+      rw [ih (Nat.le_of_succ_le hlim), elemSym_sq_full u v huv]
+      by_cases hdu : d = u.val
+      · have hne_v : d ≠ v.val := fun h => huv (Fin.ext (hdu.symm.trans h))
+        have hu_eq : (⟨d, hlim⟩ : WorkIdx n) = u := Fin.ext hdu
+        have hv_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ v := fun h => hne_v (congrArg Fin.val h)
+        simp [hu_eq, hv_ne]; omega
+      · by_cases hdv : d = v.val
+        · have hv_eq : (⟨d, hlim⟩ : WorkIdx n) = v := Fin.ext hdv
+          have hu_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ u := fun h => hdu (congrArg Fin.val h)
+          simp [hv_eq, hu_ne]; omega
+        · have hu_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ u := fun h => hdu (congrArg Fin.val h)
+          have hv_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ v := fun h => hdv (congrArg Fin.val h)
+          simp [hu_ne, hv_ne]; omega
+  rw [gen (workDim n) (Nat.le_refl _), ite_eq_left u.isLt, ite_eq_left v.isLt]
+
+/-- Итоговый сертификат полного каскада `so(W_n) → sl(W_n) → gl(W_n)` при `n ≥ 4`. -/
+theorem rank_jump_cascade_law (n : Nat) (hn : 4 ≤ n) (s : SignGauge n) (hs : IsValidGauge s)
+    (u v : WorkIdx n) (huv : u ≠ v) :
+    ¬ IsSkewMat (matComm
+      (compressedL (applyGauge s (cubicCochain n)) (axis0 hn))
+      (compressedR (applyGauge s (cubicCochain n)) (axis2 hn))) ∧
+    matComm (elemSym u v) (elemSkew u v) u u = -2 ∧
+    matTrace (matMul (elemSym u v) (elemSym u v)) ≠ 0 := by
+  refine ⟨cubic_twist_escapes_so_for_all_n_ge_4 n hn s hs,
+          comm_elemSym_elemSkew_diag u v huv, ?_⟩
+  rw [matTrace_elemSym_sq u v huv]
+  decide
+
+-- === [BLOCK 4 END] ===
+
 end CliffordOdd.RankJump
+
