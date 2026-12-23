@@ -927,17 +927,25 @@ theorem matComm_LR_diag_zero {n : Nat} (F : SignCochain n)
   intro heq
   have hval := congrArg Fin.val heq
   dsimp [xorIdx, genIdx, embedWork] at hval
-  have hxor : (2 ^ a.val ^^^ (w.val + 1)) ^^^ 2 ^ b.val = w.val + 1 := hval
   have h1 : ((2 ^ a.val ^^^ (w.val + 1)) ^^^ 2 ^ b.val) ^^^ (w.val + 1) =
-      (w.val + 1) ^^^ (w.val + 1) := congrArg (· ^^^ (w.val + 1)) hxor
+      (w.val + 1) ^^^ (w.val + 1) := congrArg (· ^^^ (w.val + 1)) hval
   rw [Nat.xor_self] at h1
   have hab_pow : 2 ^ a.val = 2 ^ b.val := by
     have hassoc : (2 ^ a.val ^^^ (w.val + 1)) ^^^ 2 ^ b.val =
         (2 ^ a.val ^^^ 2 ^ b.val) ^^^ (w.val + 1) := by
       rw [Nat.xor_assoc, Nat.xor_comm (w.val + 1) (2 ^ b.val), ← Nat.xor_assoc]
     rw [hassoc, Nat.xor_assoc, Nat.xor_self, Nat.xor_zero] at h1
-    exact Nat.eq_of_xor_eq_zero h1
+    have h2 : (2 ^ a.val ^^^ 2 ^ b.val) ^^^ 2 ^ b.val = 0 ^^^ 2 ^ b.val :=
+      congrArg (· ^^^ 2 ^ b.val) h1
+    rw [Nat.xor_assoc, Nat.xor_self, Nat.xor_zero, Nat.zero_xor] at h2
+    exact h2
   exact hab (Fin.ext (two_pow_inj hab_pow))
+
+private theorem two_pow_ge_16_aux : ∀ (n : Nat), 4 ≤ n → 16 ≤ 2 ^ n
+  | 4, _ => by decide
+  | n + 1, hn => by
+    have h4 : 4 ≤ n := by omega
+    exact Nat.le_trans (two_pow_ge_16_aux n h4) (Nat.le_mul_of_pos_right _ (by decide : 0 < 2))
 
 /-- **Финальный мост каскада:** для любого `n ≥ 4` и произвольной калибровки `s`
     двухточечная симметрическая проекция кубического твиста `C₁^(s)` на паре `{5, 2}`
@@ -952,10 +960,7 @@ theorem cubic_twist_two_point_generates_elemSym (n : Nat) (hn : 4 ≤ n)
             (compressedL (applyGauge s (cubicCochain n)) (axis0 hn))
             (compressedR (applyGauge s (cubicCochain n)) (axis2 hn))))
           (projTwo u v)) x y = (2 * eps) * elemSym u v x y := by
-  have hpow : 16 ≤ 2 ^ n := by
-    induction hn with
-    | refl => decide
-    | step _ ih => exact Nat.le_trans ih (Nat.le_mul_of_pos_right _ (by decide : 0 < 2))
+  have hpow : 16 ≤ 2 ^ n := two_pow_ge_16_aux n hn
   let v : WorkIdx n := ⟨2, by dsimp [workDim]; omega⟩
   let u : WorkIdx n := ⟨5, by dsimp [workDim]; omega⟩
   have huv : u ≠ v := by intro h; have := congrArg Fin.val h; dsimp [u, v] at this; omega
@@ -1034,4 +1039,3 @@ theorem cubic_twist_two_point_generates_elemSym (n : Nat) (hn : 4 ≤ n)
 -- === [BLOCK 7 END] ===
 
 end CliffordOdd.RankJump
-
