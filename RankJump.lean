@@ -763,8 +763,7 @@ def projTwo {n : Nat} (u v : WorkIdx n) : WorkMat n :=
 
 /-- Симметричность двухточечного проектора `P_{u,v}ᵀ = P_{u,v}`. -/
 theorem projTwo_isSymMat {n : Nat} (u v : WorkIdx n) : IsSymMat (projTwo u v) := by
-  intro i j; dsimp [projTwo]
-  by_cases h1 : j = u ∧ i = u <;> by_cases h2 : j = v ∧ i = v <;> simp_all
+  intro i j; dsimp [projTwo]; simp only [and_comm]
 
 /-- Универсальное правое умножение `A * projTwo u v` для произвольной матрицы `A : WorkMat n`. -/
 theorem matMul_projTwo_right {n : Nat} (A : WorkMat n)
