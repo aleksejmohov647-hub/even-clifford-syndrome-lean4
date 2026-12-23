@@ -536,11 +536,11 @@ theorem matMul_skew_sym_entry {n : Nat} {A S : WorkMat n}
   dsimp [matMul]
   have gen : ∀ (lim : Nat) (hlim : lim ≤ workDim n),
       Fin.foldl lim (fun acc (k : Fin lim) =>
-        let idx : WorkIdx n := ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩
-        acc + A x idx * S idx y) 0 =
+        acc + A x ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ *
+              S ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ y) 0 =
       - Fin.foldl lim (fun acc (k : Fin lim) =>
-        let idx : WorkIdx n := ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩
-        acc + S y idx * A idx x) 0 := by
+        acc + S y ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ *
+              A ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ x) 0 := by
     intro lim
     induction lim with
     | zero => intro _; rfl
@@ -549,7 +549,7 @@ theorem matMul_skew_sym_entry {n : Nat} {A S : WorkMat n}
       rw [Fin.foldl_succ_last, Fin.foldl_succ_last]
       simp only [Fin.val_castSucc, Fin.val_last]
       have hterm : A x ⟨d, hlim⟩ * S ⟨d, hlim⟩ y = -(S y ⟨d, hlim⟩ * A ⟨d, hlim⟩ x) := by
-        rw [hA x ⟨d, hlim⟩, hS ⟨d, hlim⟩ y, Int.neg_mul, Int.mul_comm]
+        rw [hA ⟨d, hlim⟩ x, hS ⟨d, hlim⟩ y, Int.neg_mul, Int.mul_comm]
       rw [ih (Nat.le_of_succ_le hlim), hterm]
       omega
   exact gen (workDim n) (Nat.le_refl _)
@@ -569,7 +569,7 @@ theorem mul_elemSym_elemSkew_full {n : Nat}
     dsimp [elemSym, elemSkew]
     by_cases hyu : y = u
     · simp [hxu, hyu, huv]
-    · simp [hxu, hyu, huv]
+    · simp [hxu, hyu, huv, huv.symm]
   · by_cases hxv : x = v
     · rw [foldl_single_idx (workDim n) (fun k => elemSym u v x k * elemSkew u v k y) u.val
         (fun k hku => by
@@ -579,7 +579,7 @@ theorem mul_elemSym_elemSkew_full {n : Nat}
       dsimp [elemSym, elemSkew]
       by_cases hyv : y = v
       · simp [hxv, hyv, huv.symm]
-      · simp [hxv, hyv, huv.symm]
+      · simp [hxv, hyv, huv, huv.symm]
     · rw [foldl_all_zero (workDim n) _ (fun k => by
         dsimp [elemSym]; simp [hxu, hxv])]
       simp [hxu, hxv]
@@ -587,4 +587,3 @@ theorem mul_elemSym_elemSkew_full {n : Nat}
 -- === [BLOCK 3 END] ===
 
 end CliffordOdd.RankJump
-
