@@ -791,4 +791,59 @@ theorem matMul_projTwo_right {n : Nat} (A : WorkMat n)
 
 -- === [BLOCK 6a END] ===
 
+-- === [BLOCK 6b START: Левое умножение, идемпотентность и сжатие дефекта] ===
+
+/-- Универсальное левое умножение `projTwo u v * B` (вывод через транспонирование и `projTwo_isSymMat`). -/
+theorem matMul_projTwo_left {n : Nat} (B : WorkMat n)
+    (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
+    matMul (projTwo u v) B x y =
+      (if x = u then B u y else 0) + (if x = v then B v y else 0) := by
+  have hsym : (fun a b => projTwo u v b a) = projTwo u v := by
+    funext a b
+    exact projTwo_isSymMat u v a b
+  rw [matMul_transpose_entry (projTwo u v) B y x, hsym,
+      matMul_projTwo_right (fun a b => B b a) u v huv y x]
+  rfl
+
+/-- Идемпотентность двухточечного проектора `P_{u,v} * P_{u,v} = P_{u,v}` (`u ≠ v`). -/
+theorem projTwo_idempotent {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
+    matMul (projTwo u v) (projTwo u v) x y = projTwo u v x y := by
+  rw [matMul_projTwo_right (projTwo u v) u v huv x y]
+  dsimp [projTwo]
+  by_cases hyu : y = u
+  · simp [hyu, huv]
+  · by_cases hyv : y = v
+    · simp [hyv, huv.symm]
+    · simp [hyu, hyv]
+
+/-- Сжатие симметрической части `symPart M` проектором `P_{u,v}` на пару `{u, v}` (`u ≠ v`):
+    при нулевой диагонали на `{u, v}` и дефекте `M u v = 2 * eps`, `M v u = 0`
+    проекция `P_{u,v} * (symPart M) * P_{u,v}` точно равна `(2 * eps) • S_{u,v}`. -/
+theorem symPart_two_point_projection {n : Nat} (M : WorkMat n)
+    (u v : WorkIdx n) (huv : u ≠ v) (eps : Int)
+    (huu_val : M u u = 0) (hvv_val : M v v = 0)
+    (huv_val : M u v = 2 * eps) (hvu_val : M v u = 0) (x y : WorkIdx n) :
+    matMul (projTwo u v) (matMul (symPart M) (projTwo u v)) x y =
+      (2 * eps) * elemSym u v x y := by
+  rw [matMul_projTwo_left (matMul (symPart M) (projTwo u v)) u v huv x y,
+      matMul_projTwo_right (symPart M) u v huv u y,
+      matMul_projTwo_right (symPart M) u v huv v y]
+  dsimp [symPart, elemSym]
+  by_cases hxu : x = u
+  · by_cases hyu : y = u
+    · simp [hxu, hyu, huv, huu_val]
+    · by_cases hyv : y = v
+      · simp [hxu, hyv, huv, huv.symm, huv_val, hvu_val]
+      · simp [hxu, hyu, hyv, huv]
+  · by_cases hxv : x = v
+    · by_cases hyu : y = u
+      · simp [hxv, hyu, huv, huv.symm, huv_val, hvu_val]
+      · by_cases hyv : y = v
+        · simp [hxv, hyv, huv.symm, hvv_val]
+        · simp [hxv, hyu, hyv, huv.symm]
+    · simp [hxu, hxv]
+
+-- === [BLOCK 6b END] ===
+
 end CliffordOdd.RankJump
+
