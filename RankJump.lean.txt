@@ -1,0 +1,480 @@
+/-!
+# RankJump: Симметрийный пробой и выход за пределы `so(W_n)`
+Автономный верифицированный модуль на чистом ядре Lean 4 (`Init`).
+-/
+
+namespace CliffordOdd.RankJump
+
+/-- Индекс в гиперкубе `𝔽₂ⁿ` (`0 .. 2^n - 1`). -/
+abbrev CubeIdx (n : Nat) := Fin (2 ^ n)
+
+/-- Размерность подпространства различения `W_n = ⟨e_0, e_ω⟩⊥`. -/
+def workDim (n : Nat) : Nat := 2 ^ n - 2
+
+/-- Индекс базисного вектора в `W_n` (`0 .. 2^n - 3`). -/
+abbrev WorkIdx (n : Nat) := Fin (workDim n)
+
+/-- Побитовый XOR индексов гиперкуба. -/
+def xorIdx {n : Nat} (x y : CubeIdx n) : CubeIdx n :=
+  ⟨x.val ^^^ y.val, Nat.xor_lt_two_pow x.isLt y.isLt⟩
+
+/-- Маска внутреннего объёма `W_n`: исключает скаляр `0` и псевдоскаляр `ω = 2^n - 1`. -/
+def inWorkMask {n : Nat} (x : CubeIdx n) : Bool :=
+  decide (0 < x.val ∧ x.val + 1 < 2 ^ n)
+
+/-- Вложение рабочего индекса `j : WorkIdx n` в гиперкуб (`j ↦ j + 1`). -/
+def embedWork {n : Nat} (j : WorkIdx n) : CubeIdx n :=
+  ⟨j.val + 1, by have hj : j.val < 2 ^ n - 2 := j.isLt; omega⟩
+
+theorem inWorkMask_embedWork {n : Nat} (j : WorkIdx n) :
+    inWorkMask (embedWork j) = true := by
+  dsimp [inWorkMask, embedWork]
+  have hj : j.val < 2 ^ n - 2 := j.isLt
+  simp only [decide_eq_true_eq]; omega
+
+/-- Генератор `e_a` (`2^a`) в гиперкубе `𝔽₂ⁿ`. -/
+def genIdx {n : Nat} (a : Fin n) : CubeIdx n :=
+  ⟨2 ^ a.val, Nat.pow_lt_pow_right (by decide) a.isLt⟩
+
+/-- Знаковая 2-коцепь `𝔽₂ⁿ × 𝔽₂ⁿ → {±1}`. -/
+def SignCochain (n : Nat) := CubeIdx n → CubeIdx n → Int
+
+/-- Строгая знаковость и нормировка 2-коцепи (`F(x, y) ∈ {±1}`, `F(0, x) = F(x, 0) = 1`). -/
+def IsValidCochain {n : Nat} (F : SignCochain n) : Prop :=
+  (∀ x y : CubeIdx n, F x y = 1 ∨ F x y = -1) ∧
+  (∀ x : CubeIdx n, F ⟨0, Nat.two_pow_pos n⟩ x = 1 ∧ F x ⟨0, Nat.two_pow_pos n⟩ = 1)
+
+/-- Нормированная 1-коцепь (знаковая калибровка `s : 𝔽₂ⁿ → {±1}`, `s(0) = 1`). -/
+def SignGauge (n : Nat) := CubeIdx n → Int
+
+def IsValidGauge {n : Nat} (s : SignGauge n) : Prop :=
+  (∀ x : CubeIdx n, s x = 1 ∨ s x = -1) ∧ s ⟨0, Nat.two_pow_pos n⟩ = 1
+
+/-- Калибровочное преобразование `F^s(x, y) = s(x) s(y) s(x ⊕ y) F(x, y)`. -/
+def applyGauge {n : Nat} (s : SignGauge n) (F : SignCochain n) : SignCochain n :=
+  fun x y => s x * s y * s (xorIdx x y) * F x y
+
+/-- Целочисленная матрица размера `workDim n × workDim n`. -/
+def WorkMat (n : Nat) := WorkIdx n → WorkIdx n → Int
+
+/-- Сжатый оператор левого умножения `L_a^{(F)} = P_W L_a P_W`. -/
+def compressedL {n : Nat} (F : SignCochain n) (a : Fin n) : WorkMat n :=
+  fun i j => if xorIdx (genIdx a) (embedWork j) = embedWork i then F (genIdx a) (embedWork j) else 0
+
+/-- Сжатый оператор правого умножения `R_b^{(F)} = P_W R_b P_W`. -/
+def compressedR {n : Nat} (F : SignCochain n) (b : Fin n) : WorkMat n :=
+  fun i j => if xorIdx (embedWork j) (genIdx b) = embedWork i then F (embedWork j) (genIdx b) else 0
+
+ /-- Калибровочное преобразование сохраняет знаковость и нормировку 2-коцепи (`IsValidCochain`). -/
+theorem applyGauge_isValid {n : Nat} {s : SignGauge n} {F : SignCochain n}
+    (hs : IsValidGauge s) (hF : IsValidCochain F) :
+    IsValidCochain (applyGauge s F) := by
+  refine ⟨fun x y => ?_, fun x => ?_⟩
+  · dsimp [applyGauge]
+    rcases hs.1 x with h1 | h1 <;> rcases hs.1 y with h2 | h2 <;>
+    rcases hs.1 (xorIdx x y) with h3 | h3 <;> rcases hF.1 x y with h4 | h4 <;>
+    simp [h1, h2, h3, h4]
+  · have hx0 : xorIdx ⟨0, Nat.two_pow_pos n⟩ x = x := by
+      apply Fin.ext; dsimp [xorIdx]; exact Nat.zero_xor x.val
+    have h0x : xorIdx x ⟨0, Nat.two_pow_pos n⟩ = x := by
+      apply Fin.ext; dsimp [xorIdx]; exact Nat.xor_zero x.val
+    have hsq : s x * s x = 1 := by rcases hs.1 x with h | h <;> simp [h]
+    dsimp [applyGauge]
+    rw [hx0, h0x, hs.2, (hF.2 x).1, (hF.2 x).2]
+    refine ⟨?_, ?_⟩
+    · calc 1 * s x * s x * 1 = s x * s x := by simp
+           _ = 1 := hsq
+    · calc s x * 1 * s x * 1 = s x * s x := by simp
+           _ = 1 := hsq
+
+/-- Матричное умножение на подпространстве различения `W_n`. -/
+def matMul {n : Nat} (A B : WorkMat n) : WorkMat n :=
+  fun i j => Fin.foldl (workDim n) (fun acc k => acc + A i k * B k j) 0
+
+/-- Матричный коммутатор `[A, B] = AB - BA` на `W_n`. -/
+def matComm {n : Nat} (A B : WorkMat n) : WorkMat n :=
+  fun i j => matMul A B i j - matMul B A i j
+
+/-- Антикоммутативность матричной скобки Ли: `[B, A] = -[A, B]`. -/
+theorem matComm_anticomm {n : Nat} (A B : WorkMat n) (i j : WorkIdx n) :
+    matComm B A i j = - matComm A B i j := by
+  dsimp [matComm]; omega
+
+/-- Вспомогательная лемма: свёртка `Fin.foldl` равна `0`, если все слагаемые равны `0`. -/
+theorem foldl_all_zero (m : Nat) (f : Fin m → Int) (hzero : ∀ k : Fin m, f k = 0) :
+    Fin.foldl m (fun acc k => acc + f k) 0 = 0 := by
+  have gen : ∀ (lim : Nat) (hlim : lim ≤ m),
+      Fin.foldl lim (fun acc (k : Fin lim) => acc + f ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩) 0 = 0 := by
+    intro lim
+    induction lim with
+    | zero => intro _; rfl
+    | succ d ih =>
+      intro hlim
+      rw [Fin.foldl_succ_last]; simp only [Fin.val_castSucc, Fin.val_last]
+      rw [ih (Nat.le_of_succ_le hlim), hzero ⟨d, hlim⟩, Int.zero_add]
+  exact gen m (Nat.le_refl m)
+
+/-- Вспомогательная лемма: свёртка `Fin.foldl` с единственным ненулевым индексом `idx`. -/
+theorem foldl_single_idx (m : Nat) (f : Fin m → Int) (idx : Nat)
+    (hzero : ∀ k : Fin m, k.val ≠ idx → f k = 0) :
+    Fin.foldl m (fun acc k => acc + f k) 0 =
+      if h : idx < m then f ⟨idx, h⟩ else 0 := by
+  have gen : ∀ (lim : Nat) (hlim : lim ≤ m),
+      Fin.foldl lim (fun acc (k : Fin lim) => acc + f ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩) 0 =
+      if h : idx < lim then f ⟨idx, Nat.lt_of_lt_of_le h hlim⟩ else 0 := by
+    intro lim
+    induction lim with
+    | zero => intro _; simp [Fin.foldl]
+    | succ d ih =>
+      intro hlim
+      rw [Fin.foldl_succ_last]; simp only [Fin.val_castSucc, Fin.val_last]
+      rw [ih (Nat.le_of_succ_le hlim)]
+      by_cases hlast : d = idx
+      · subst hlast
+        have h1 : ¬ (d < d) := Nat.lt_irrefl d
+        have h2 : d < d + 1 := Nat.lt_succ_self d
+        rw [dite_eq_right h1, dite_eq_left h2, Int.zero_add]
+      · have hfk : f ⟨d, hlim⟩ = 0 := hzero ⟨d, hlim⟩ hlast
+        rw [hfk, Int.add_zero]
+        by_cases hprev : idx < d
+        · have hcurr : idx < d + 1 := Nat.lt_succ_of_lt hprev
+          rw [dite_eq_left hprev, dite_eq_left hcurr]
+        · have hcurr : ¬ (idx < d + 1) := by omega
+          rw [dite_eq_right hprev, dite_eq_right hcurr]
+  exact gen m (Nat.le_refl m)
+
+/-- Общая теорема умножения произвольной матрицы `A` справа на сжатый мономиальный
+    оператор `B_{k, col} = if shift col = embedWork k then weight col else 0` на `W_n`. -/
+theorem matMul_compressed_right {n : Nat} (A : WorkMat n)
+    (shift : WorkIdx n → CubeIdx n) (weight : WorkIdx n → Int) (i j : WorkIdx n) :
+    matMul A (fun k col => if shift col = embedWork k then weight col else 0) i j =
+      if h : inWorkMask (shift j) = true then
+        A i ⟨(shift j).val - 1, by
+          dsimp [inWorkMask, workDim] at h ⊢; simp only [decide_eq_true_eq] at h; omega⟩ * weight j
+      else 0 := by
+  dsimp [matMul]
+  by_cases hmask : inWorkMask (shift j) = true
+  · have hbounds : (shift j).val - 1 < workDim n := by
+      dsimp [inWorkMask, workDim] at hmask ⊢; simp only [decide_eq_true_eq] at hmask; omega
+    rw [foldl_single_idx (workDim n)
+      (fun k => A i k * (if shift j = embedWork k then weight j else 0)) ((shift j).val - 1)]
+    · rw [dite_eq_left hbounds, dite_eq_left hmask]
+      have hk_eq : embedWork ⟨(shift j).val - 1, hbounds⟩ = shift j := by
+        apply Fin.ext; dsimp [embedWork, inWorkMask] at hmask ⊢
+        simp only [decide_eq_true_eq] at hmask; omega
+      rw [hk_eq, ite_eq_left rfl]
+    · intro k hne
+      rw [ite_eq_right, Int.mul_zero]
+      intro heq; apply hne
+      have hv := congrArg Fin.val heq
+      dsimp [embedWork, inWorkMask] at hv hmask; simp only [decide_eq_true_eq] at hmask; omega
+  · rw [foldl_all_zero, dite_eq_right hmask]
+    intro k
+    rw [ite_eq_right, Int.mul_zero]
+    intro heq; apply hmask; rw [heq]; exact inWorkMask_embedWork k
+
+/-- Точная формула произведения `(L_a^{(F)} * R_b^{(F)})_{i, j}` на `W_n`. -/
+theorem matMul_LR_entry {n : Nat} (F : SignCochain n) (a b : Fin n) (i j : WorkIdx n) :
+    matMul (compressedL F a) (compressedR F b) i j =
+      if xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) = embedWork i ∧
+         inWorkMask (xorIdx (embedWork j) (genIdx b)) = true then
+        F (genIdx a) (xorIdx (embedWork j) (genIdx b)) * F (embedWork j) (genIdx b)
+      else 0 := by
+  unfold compressedR
+  rw [matMul_compressed_right (compressedL F a)
+    (fun col => xorIdx (embedWork col) (genIdx b)) (fun col => F (embedWork col) (genIdx b)) i j]
+  by_cases hmask : inWorkMask (xorIdx (embedWork j) (genIdx b)) = true
+  · rw [dite_eq_left hmask]
+    have hk_eq : embedWork ⟨(xorIdx (embedWork j) (genIdx b)).val - 1, by
+        dsimp [inWorkMask, workDim] at hmask ⊢; simp only [decide_eq_true_eq] at hmask; omega⟩ =
+        xorIdx (embedWork j) (genIdx b) := by
+      apply Fin.ext; dsimp [embedWork, inWorkMask] at hmask ⊢
+      simp only [decide_eq_true_eq] at hmask; omega
+    dsimp [compressedL]; rw [hk_eq]
+    have hassoc : xorIdx (genIdx a) (xorIdx (embedWork j) (genIdx b)) =
+        xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) := by
+      apply Fin.ext; dsimp [xorIdx]; exact (Nat.xor_assoc _ _ _).symm
+    rw [hassoc]
+    by_cases hi : xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) = embedWork i
+    · rw [ite_eq_left hi, ite_eq_left ⟨hi, hmask⟩]
+    · rw [ite_eq_right hi, ite_eq_right (fun h => hi h.1), Int.zero_mul]
+  · rw [dite_eq_right hmask, ite_eq_right (fun h => hmask h.2)]
+
+/-- Точная формула произведения `(R_b^{(F)} * L_a^{(F)})_{i, j}` на `W_n`. -/
+theorem matMul_RL_entry {n : Nat} (F : SignCochain n) (a b : Fin n) (i j : WorkIdx n) :
+    matMul (compressedR F b) (compressedL F a) i j =
+      if xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) = embedWork i ∧
+         inWorkMask (xorIdx (genIdx a) (embedWork j)) = true then
+        F (xorIdx (genIdx a) (embedWork j)) (genIdx b) * F (genIdx a) (embedWork j)
+      else 0 := by
+  unfold compressedL
+  rw [matMul_compressed_right (compressedR F b)
+    (fun col => xorIdx (genIdx a) (embedWork col)) (fun col => F (genIdx a) (embedWork col)) i j]
+  by_cases hmask : inWorkMask (xorIdx (genIdx a) (embedWork j)) = true
+  · rw [dite_eq_left hmask]
+    have hk_eq : embedWork ⟨(xorIdx (genIdx a) (embedWork j)).val - 1, by
+        dsimp [inWorkMask, workDim] at hmask ⊢; simp only [decide_eq_true_eq] at hmask; omega⟩ =
+        xorIdx (genIdx a) (embedWork j) := by
+      apply Fin.ext; dsimp [embedWork, inWorkMask] at hmask ⊢
+      simp only [decide_eq_true_eq] at hmask; omega
+    dsimp [compressedR]; rw [hk_eq]
+    by_cases hi : xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) = embedWork i
+    · rw [ite_eq_left hi, ite_eq_left ⟨hi, hmask⟩]
+    · rw [ite_eq_right hi, ite_eq_right (fun h => hi h.1), Int.zero_mul]
+  · rw [dite_eq_right hmask, ite_eq_right (fun h => hmask h.2)]
+
+/-- Точная формула матричного элемента коммутатора `[L_a^{(F)}, R_b^{(F)}]_{i, j}` на `W_n`. -/
+theorem matComm_LR_entry {n : Nat} (F : SignCochain n) (a b : Fin n) (i j : WorkIdx n) :
+    matComm (compressedL F a) (compressedR F b) i j =
+      if xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) = embedWork i then
+        (if inWorkMask (xorIdx (embedWork j) (genIdx b)) = true then
+          F (genIdx a) (xorIdx (embedWork j) (genIdx b)) * F (embedWork j) (genIdx b)
+        else 0) -
+        (if inWorkMask (xorIdx (genIdx a) (embedWork j)) = true then
+          F (xorIdx (genIdx a) (embedWork j)) (genIdx b) * F (genIdx a) (embedWork j)
+        else 0)
+      else 0 := by
+  dsimp [matComm]; rw [matMul_LR_entry, matMul_RL_entry]
+  by_cases hi : xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) = embedWork i
+  · rw [ite_eq_left hi]
+    by_cases hR : inWorkMask (xorIdx (embedWork j) (genIdx b)) = true
+    · rw [ite_eq_left ⟨hi, hR⟩, ite_eq_left hR]
+      by_cases hL : inWorkMask (xorIdx (genIdx a) (embedWork j)) = true
+      · rw [ite_eq_left ⟨hi, hL⟩, ite_eq_left hL]
+      · rw [ite_eq_right (fun h => hL h.2), ite_eq_right hL]
+    · rw [ite_eq_right (fun h => hR h.2), ite_eq_right hR]
+      by_cases hL : inWorkMask (xorIdx (genIdx a) (embedWork j)) = true
+      · rw [ite_eq_left ⟨hi, hL⟩, ite_eq_left hL]
+      · rw [ite_eq_right (fun h => hL h.2), ite_eq_right hL]
+  · rw [ite_eq_right hi, ite_eq_right (fun h => hi h.1), ite_eq_right (fun h => hi h.1)]; rfl
+
+/-- 3-кограница `(∂F)(x, y, z) = F(y, z) F(x ⊕ y, z) F(x, y ⊕ z) F(x, y)` в `{±1}`. -/
+def coboundary3 {n : Nat} (F : SignCochain n) (x y z : CubeIdx n) : Int :=
+  F y z * F (xorIdx x y) z * F x (xorIdx y z) * F x y
+
+/-- Кососимметричность целочисленной матрицы на произвольном типе индексов `ι`. -/
+def IsSkewMat {ι : Type} (M : ι → ι → Int) : Prop :=
+  ∀ i j, M j i = -M i j
+
+private theorem gauge_prod_cancel_LR (sa sb sj smid si f1 f2 : Int)
+    (ha : sa = 1 ∨ sa = -1) (hb : sb = 1 ∨ sb = -1) (hj : sj = 1 ∨ sj = -1)
+    (hm : smid = 1 ∨ smid = -1) (hi : si = 1 ∨ si = -1) :
+    (sa * smid * si * f1) * (sj * sb * smid * f2) = sa * sb * si * sj * (f1 * f2) := by
+  rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> rcases hj with rfl | rfl <;>
+  rcases hm with rfl | rfl <;> rcases hi with rfl | rfl <;>
+  simp only [Int.one_mul, Int.mul_one, Int.neg_mul, Int.mul_neg, Int.neg_neg]
+
+private theorem gauge_prod_cancel_RL (sa sb sj smid si f1 f2 : Int)
+    (ha : sa = 1 ∨ sa = -1) (hb : sb = 1 ∨ sb = -1) (hj : sj = 1 ∨ sj = -1)
+    (hm : smid = 1 ∨ smid = -1) (hi : si = 1 ∨ si = -1) :
+    (smid * sb * si * f1) * (sa * sj * smid * f2) = sa * sb * si * sj * (f1 * f2) := by
+  rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> rcases hj with rfl | rfl <;>
+  rcases hm with rfl | rfl <;> rcases hi with rfl | rfl <;>
+  simp only [Int.one_mul, Int.mul_one, Int.neg_mul, Int.mul_neg, Int.neg_neg]
+
+/-- Калибровочное сопряжение элемента коммутатора `[L_a^{(F^s)}, R_b^{(F^s)}]_{i, j}`. -/
+theorem matComm_LR_applyGauge {n : Nat} (s : SignGauge n) (hs : IsValidGauge s)
+    (F : SignCochain n) (a b : Fin n) (i j : WorkIdx n) :
+    matComm (compressedL (applyGauge s F) a) (compressedR (applyGauge s F) b) i j =
+      s (genIdx a) * s (genIdx b) * s (embedWork i) * s (embedWork j) *
+        matComm (compressedL F a) (compressedR F b) i j := by
+  rw [matComm_LR_entry (applyGauge s F), matComm_LR_entry F]
+  by_cases hi : xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) = embedWork i
+  · rw [ite_eq_left hi, ite_eq_left hi, ← hi]
+    have hassoc : xorIdx (genIdx a) (xorIdx (embedWork j) (genIdx b)) =
+        xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b) := by
+      apply Fin.ext; dsimp [xorIdx]; exact (Nat.xor_assoc _ _ _).symm
+    dsimp [applyGauge]; rw [hassoc]
+    have ht1 := gauge_prod_cancel_LR (s (genIdx a)) (s (genIdx b)) (s (embedWork j))
+      (s (xorIdx (embedWork j) (genIdx b)))
+      (s (xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b)))
+      (F (genIdx a) (xorIdx (embedWork j) (genIdx b))) (F (embedWork j) (genIdx b))
+      (hs.1 _) (hs.1 _) (hs.1 _) (hs.1 _) (hs.1 _)
+    have ht2 := gauge_prod_cancel_RL (s (genIdx a)) (s (genIdx b)) (s (embedWork j))
+      (s (xorIdx (genIdx a) (embedWork j)))
+      (s (xorIdx (xorIdx (genIdx a) (embedWork j)) (genIdx b)))
+      (F (xorIdx (genIdx a) (embedWork j)) (genIdx b)) (F (genIdx a) (embedWork j))
+      (hs.1 _) (hs.1 _) (hs.1 _) (hs.1 _) (hs.1 _)
+    rw [ht1, ht2]
+    by_cases hR : inWorkMask (xorIdx (embedWork j) (genIdx b)) = true
+    · rw [ite_eq_left hR, ite_eq_left hR]
+      by_cases hL : inWorkMask (xorIdx (genIdx a) (embedWork j)) = true
+      · rw [ite_eq_left hL, ite_eq_left hL]; exact (Int.mul_sub _ _ _).symm
+      · rw [ite_eq_right hL, ite_eq_right hL, Int.sub_zero, Int.sub_zero]
+    · rw [ite_eq_right hR, ite_eq_right hR]
+      by_cases hL : inWorkMask (xorIdx (genIdx a) (embedWork j)) = true
+      · rw [ite_eq_left hL, ite_eq_left hL]; simp only [Int.zero_sub, Int.mul_neg]
+      · rw [ite_eq_right hL, ite_eq_right hL, Int.sub_self, Int.mul_zero]
+  · rw [ite_eq_right hi, ite_eq_right hi, Int.mul_zero]
+
+/-- Выход сжатого коммутатора за пределы `so(W_n)` при асимметричном дефекте `±2`. -/
+theorem coboundary_defect_escapes_so {n : Nat} (F : SignCochain n) (a b : Fin n) (i j : WorkIdx n)
+    (h1 : matComm (compressedL F a) (compressedR F b) i j = 2 ∨
+          matComm (compressedL F a) (compressedR F b) i j = -2)
+    (h2 : matComm (compressedL F a) (compressedR F b) j i = 0) :
+    ¬ IsSkewMat (matComm (compressedL F a) (compressedR F b)) := by
+  intro hSkew; have h := hSkew i j; rcases h1 with hm | hm <;> omega
+
+/-- Калибровочная защита симметрийного пробоя относительно любой `s : SignGauge n`. -/
+theorem applyGauge_preserves_escape_so {n : Nat}
+    (s : SignGauge n) (hs : IsValidGauge s) (F : SignCochain n) (a b : Fin n) (i j : WorkIdx n)
+    (h1 : matComm (compressedL F a) (compressedR F b) i j = 2 ∨
+          matComm (compressedL F a) (compressedR F b) i j = -2)
+    (h2 : matComm (compressedL F a) (compressedR F b) j i = 0) :
+    ¬ IsSkewMat (matComm (compressedL (applyGauge s F) a) (compressedR (applyGauge s F) b)) := by
+  apply coboundary_defect_escapes_so (applyGauge s F) a b i j
+  · rw [matComm_LR_applyGauge s hs F a b i j]
+    rcases hs.1 (genIdx a) with ha | ha <;> rcases hs.1 (genIdx b) with hb | hb <;>
+    rcases hs.1 (embedWork i) with hi | hi <;> rcases hs.1 (embedWork j) with hj | hj <;>
+    rcases h1 with hm | hm <;> simp [ha, hb, hi, hj, hm]
+  · rw [matComm_LR_applyGauge s hs F a b j i, h2, Int.mul_zero]
+
+/-- Асимметричный кубический твист `F_cub(x, y) = (-1)^{x_0 y_0 y_2}` (`∂F = (-1)^{x_0(y_0 z_2 ⊕ y_2 z_0)}`). -/
+def cubicCochain (n : Nat) : SignCochain n := fun x y =>
+  if (x.val % 2) * (y.val % 2) * ((y.val / 4) % 2) = 1 then -1 else 1
+
+theorem cubicCochain_isValid (n : Nat) : IsValidCochain (cubicCochain n) := by
+  refine ⟨fun x y => ?_, fun x => ?_⟩
+  · unfold cubicCochain; split <;> simp
+  · unfold cubicCochain; constructor <;> (split <;> simp_all)
+
+/-- Канонические базисные оси `e₀` и `e₂` в `𝔽₂ⁿ` при `n ≥ 4`. -/
+def axis0 {n : Nat} (hn : 4 ≤ n) : Fin n :=
+  ⟨0, Nat.lt_of_lt_of_le (by decide : 0 < 4) hn⟩
+
+def axis2 {n : Nat} (hn : 4 ≤ n) : Fin n :=
+  ⟨2, Nat.lt_of_lt_of_le (by decide : 2 < 4) hn⟩
+
+/-- Конструктивный симметрийный пробой `so(2^n - 2)` на кубическом твисте для всех `n ≥ 4`
+    (неустранимый любой знаковой калибровкой `s`). -/
+ private theorem two_pow_ge_16 (n : Nat) (hn : 4 ≤ n) : 16 ≤ 2 ^ n := by
+  induction hn with
+  | refl => decide
+  | step _ ih => exact Nat.le_trans ih (Nat.le_mul_of_pos_right _ (by decide : 0 < 2))
+
+theorem cubic_twist_escapes_so_for_all_n_ge_4 (n : Nat) (hn : 4 ≤ n)
+    (s : SignGauge n) (hs : IsValidGauge s) :
+    ¬ IsSkewMat (matComm
+      (compressedL (applyGauge s (cubicCochain n)) (axis0 hn))
+      (compressedR (applyGauge s (cubicCochain n)) (axis2 hn))) := by
+  have hpow : 16 ≤ 2 ^ n := two_pow_ge_16 n hn
+
+  let i : WorkIdx n := ⟨2, by dsimp [workDim]; omega⟩
+  let j : WorkIdx n := ⟨5, by dsimp [workDim]; omega⟩
+  have hi : xorIdx (xorIdx (genIdx (axis0 hn)) (embedWork j)) (genIdx (axis2 hn)) = embedWork i := by
+    apply Fin.ext; dsimp [xorIdx, genIdx, embedWork, axis0, axis2, i, j]
+  have hj : xorIdx (xorIdx (genIdx (axis0 hn)) (embedWork i)) (genIdx (axis2 hn)) = embedWork j := by
+    apply Fin.ext; dsimp [xorIdx, genIdx, embedWork, axis0, axis2, i, j]
+  have hL_j : inWorkMask (xorIdx (genIdx (axis0 hn)) (embedWork j)) = true := by
+    have hv : (xorIdx (genIdx (axis0 hn)) (embedWork j)).val = 7 := by
+      dsimp [xorIdx, genIdx, embedWork, axis0, j]
+    dsimp [inWorkMask]; rw [hv]; simp only [decide_eq_true_eq]; omega
+  have hR_j : inWorkMask (xorIdx (embedWork j) (genIdx (axis2 hn))) = true := by
+    have hv : (xorIdx (embedWork j) (genIdx (axis2 hn))).val = 2 := by
+      dsimp [xorIdx, genIdx, embedWork, axis2, j]
+    dsimp [inWorkMask]; rw [hv]; simp only [decide_eq_true_eq]; omega
+  have hL_i : inWorkMask (xorIdx (genIdx (axis0 hn)) (embedWork i)) = true := by
+    have hv : (xorIdx (genIdx (axis0 hn)) (embedWork i)).val = 2 := by
+      dsimp [xorIdx, genIdx, embedWork, axis0, i]
+    dsimp [inWorkMask]; rw [hv]; simp only [decide_eq_true_eq]; omega
+  have hR_i : inWorkMask (xorIdx (embedWork i) (genIdx (axis2 hn))) = true := by
+    have hv : (xorIdx (embedWork i) (genIdx (axis2 hn))).val = 7 := by
+      dsimp [xorIdx, genIdx, embedWork, axis2, i]
+    dsimp [inWorkMask]; rw [hv]; simp only [decide_eq_true_eq]; omega
+  have hentry_ij : matComm (compressedL (cubicCochain n) (axis0 hn))
+                           (compressedR (cubicCochain n) (axis2 hn)) i j = 0 := by
+    rw [matComm_LR_entry, ite_eq_left hi, ite_eq_left hR_j, ite_eq_left hL_j]
+    have hx1 : (genIdx (axis0 hn)).val = 1 := rfl
+    have hx2 : (xorIdx (embedWork j) (genIdx (axis2 hn))).val = 2 := by
+      dsimp [xorIdx, genIdx, embedWork, axis2, j]
+    have hx3 : (embedWork j).val = 6 := rfl
+    have hx4 : (genIdx (axis2 hn)).val = 4 := rfl
+    have hx5 : (xorIdx (genIdx (axis0 hn)) (embedWork j)).val = 7 := by
+      dsimp [xorIdx, genIdx, embedWork, axis0, j]
+    unfold cubicCochain; rw [hx1, hx2, hx3, hx4, hx5]; decide
+  have hentry_ji : matComm (compressedL (cubicCochain n) (axis0 hn))
+                           (compressedR (cubicCochain n) (axis2 hn)) j i = -2 := by
+    rw [matComm_LR_entry, ite_eq_left hj, ite_eq_left hR_i, ite_eq_left hL_i]
+    have hx1 : (genIdx (axis0 hn)).val = 1 := rfl
+    have hx2 : (xorIdx (embedWork i) (genIdx (axis2 hn))).val = 7 := by
+      dsimp [xorIdx, genIdx, embedWork, axis2, i]
+    have hx3 : (embedWork i).val = 3 := rfl
+    have hx4 : (genIdx (axis2 hn)).val = 4 := rfl
+    have hx5 : (xorIdx (genIdx (axis0 hn)) (embedWork i)).val = 2 := by
+      dsimp [xorIdx, genIdx, embedWork, axis0, i]
+    unfold cubicCochain; rw [hx1, hx2, hx3, hx4, hx5]; decide
+  exact applyGauge_preserves_escape_so s hs (cubicCochain n) (axis0 hn) (axis2 hn) j i
+    (Or.inr hentry_ji) hentry_ij
+
+/-- Сводный сертификат модуля `RankJump`: валидность кубического твиста и калибровочно-защищённый
+    симметрийный пробой `so(2^n - 2)` для всех `n ≥ 4`. -/
+theorem rank_jump_law (n : Nat) (hn : 4 ≤ n) (s : SignGauge n) (hs : IsValidGauge s) :
+    IsValidCochain (cubicCochain n) ∧
+    ¬ IsSkewMat (matComm
+      (compressedL (applyGauge s (cubicCochain n)) (axis0 hn))
+      (compressedR (applyGauge s (cubicCochain n)) (axis2 hn))) :=
+  ⟨cubicCochain_isValid n, cubic_twist_escapes_so_for_all_n_ge_4 n hn s hs⟩
+
+/-- Симметричность целочисленной матрицы на произвольном типе индексов `ι`. -/
+def IsSymMat {ι : Type} (M : ι → ι → Int) : Prop :=
+  ∀ i j, M j i = M i j
+
+/-- Всякая матрица с ненулевым диагональным элементом `M u u ≠ 0` лежит вне `so` (картановский сдвиг). -/
+theorem not_isSkewMat_of_diag_nonzero {ι : Type} {M : ι → ι → Int} (u : ι) (hne : M u u ≠ 0) :
+    ¬ IsSkewMat M := by
+  intro hSkew; have h := hSkew u u; omega
+
+/-- Элементарная симметрическая матрица `S_{u,v} = E_{u,v} + E_{v,u}` на `W_n` (`u ≠ v`). -/
+def elemSym {n : Nat} (u v : WorkIdx n) : WorkMat n :=
+  fun i j => (if i = u ∧ j = v then 1 else 0) + (if i = v ∧ j = u then 1 else 0)
+
+/-- Элементарная кососимметрическая матрица `A_{u,v} = E_{u,v} - E_{v,u}` на `W_n` (`u ≠ v`). -/
+def elemSkew {n : Nat} (u v : WorkIdx n) : WorkMat n :=
+  fun i j => (if i = u ∧ j = v then 1 else 0) - (if i = v ∧ j = u then 1 else 0)
+
+theorem elemSym_isSymMat {n : Nat} (u v : WorkIdx n) : IsSymMat (elemSym u v) := by
+  intro i j; dsimp [elemSym]
+  by_cases h1 : j = u ∧ i = v <;> by_cases h2 : j = v ∧ i = u
+  · rw [ite_eq_left h1, ite_eq_left h2, ite_eq_left ⟨h2.2, h2.1⟩, ite_eq_left ⟨h1.2, h1.1⟩]
+  · rw [ite_eq_left h1, ite_eq_right h2, ite_eq_right (fun h => h2 ⟨h.2, h.1⟩),
+        ite_eq_left ⟨h1.2, h1.1⟩]; omega
+  · rw [ite_eq_right h1, ite_eq_left h2, ite_eq_left ⟨h2.2, h2.1⟩,
+        ite_eq_right (fun h => h1 ⟨h.2, h.1⟩)]; omega
+  · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right (fun h => h2 ⟨h.2, h.1⟩),
+        ite_eq_right (fun h => h1 ⟨h.2, h.1⟩)]
+
+theorem elemSkew_isSkewMat {n : Nat} (u v : WorkIdx n) : IsSkewMat (elemSkew u v) := by
+  intro i j; dsimp [elemSkew]
+  by_cases h1 : j = u ∧ i = v <;> by_cases h2 : j = v ∧ i = u
+  · rw [ite_eq_left h1, ite_eq_left h2, ite_eq_left ⟨h2.2, h2.1⟩, ite_eq_left ⟨h1.2, h1.1⟩]; omega
+  · rw [ite_eq_left h1, ite_eq_right h2, ite_eq_right (fun h => h2 ⟨h.2, h.1⟩),
+        ite_eq_left ⟨h1.2, h1.1⟩]; omega
+  · rw [ite_eq_right h1, ite_eq_left h2, ite_eq_left ⟨h2.2, h2.1⟩,
+        ite_eq_right (fun h => h1 ⟨h.2, h.1⟩)]; omega
+  · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right (fun h => h2 ⟨h.2, h.1⟩),
+        ite_eq_right (fun h => h1 ⟨h.2, h.1⟩)]; omega
+
+/-- Рождение картановской диагонали `sl(W_n)`: `[S_{u,v}, A_{u,v}]_{u, u} = -2` (вне `so(W_n)`). -/
+theorem comm_elemSym_elemSkew_diag {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) :
+    matComm (elemSym u v) (elemSkew u v) u u = -2 := by
+  have hSA : matMul (elemSym u v) (elemSkew u v) u u = -1 := by
+    dsimp [matMul]
+    rw [foldl_single_idx (workDim n) (fun k => elemSym u v u k * elemSkew u v k u) v.val
+      (fun k hkv => by
+        have hne : k ≠ v := fun h => hkv (congrArg Fin.val h)
+        dsimp [elemSym]; rw [ite_eq_right (fun h => hne h.2), ite_eq_right (fun h => huv h.1)]; simp)]
+    rw [dite_eq_left v.isLt]; dsimp [elemSym, elemSkew]
+    rw [ite_eq_left ⟨rfl, rfl⟩, ite_eq_right (fun h => huv h.1),
+        ite_eq_right (fun h => huv h.2), ite_eq_left ⟨rfl, rfl⟩]; decide
+  have hAS : matMul (elemSkew u v) (elemSym u v) u u = 1 := by
+    dsimp [matMul]
+    rw [foldl_single_idx (workDim n) (fun k => elemSkew u v u k * elemSym u v k u) v.val
+      (fun k hkv => by
+        have hne : k ≠ v := fun h => hkv (congrArg Fin.val h)
+        dsimp [elemSkew]; rw [ite_eq_right (fun h => hne h.2), ite_eq_right (fun h => huv h.1)]; simp)]
+    rw [dite_eq_left v.isLt]; dsimp [elemSkew, elemSym]
+    rw [ite_eq_left ⟨rfl, rfl⟩, ite_eq_right (fun h => huv h.1),
+        ite_eq_right (fun h => huv h.2), ite_eq_left ⟨rfl, rfl⟩]; decide
+  dsimp [matComm]; rw [hSA, hAS]; decide
+
+end CliffordOdd.RankJump
