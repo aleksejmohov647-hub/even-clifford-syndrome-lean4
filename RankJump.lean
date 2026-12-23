@@ -753,6 +753,10 @@ theorem matTrace_eq_zero_of_isSkewMat {n : Nat} {A : WorkMat n} (hA : IsSkewMat 
 
 -- === [BLOCK 6 START: Конструктивный мост C₁ → S_{u,v} → gl(W_n)] ===
 
+/-- Удвоенная симметрическая часть `S(M) = M + Mᵀ` (проекция выхода из `so`). -/
+def symPart {ι : Type} (M : ι → ι → Int) (i j : ι) : Int :=
+  M i j + M j i
+
 /-- Двухточечный проектор на подпространство `⟨e_u, e_v⟩` (`P_{u,v} = E_{u,u} + E_{v,v}`). -/
 def projTwo {n : Nat} (u v : WorkIdx n) : WorkMat n :=
   fun i j => (if i = u ∧ j = u then 1 else 0) + (if i = v ∧ j = v then 1 else 0)
@@ -822,6 +826,3 @@ theorem symPart_two_point_projection {n : Nat} (M : WorkMat n)
 -- === [BLOCK 6 END] ===
 
 end CliffordOdd.RankJump
-
-
-
