@@ -483,16 +483,16 @@ theorem comm_elemSym_elemSkew_diag {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) :
     если мономиальный оператор `X` переносит носитель дефекта `±2` матрицы `C₁`
     в непокрытую транспонированную позицию, коммутатор `[X, C₁]` также не кососимметричен. -/
 theorem monomial_shift_escapes_so {n : Nat}
-    (X C₁ : WorkMat n) (u i i' j j' : WorkIdx n)
+    (X C₁ : WorkMat n) (u i i' i'' j j' : WorkIdx n)
     (hXui : X u i = 1 ∨ X u i = -1)
     (hCij : C₁ i j = 2 ∨ C₁ i j = -2)
     (hX_row_u : ∀ k : WorkIdx n, k ≠ i → X u k = 0)
     (hX_col_j : ∀ k : WorkIdx n, k ≠ i' → X k j = 0)
     (hX_row_j : ∀ k : WorkIdx n, k ≠ j' → X j k = 0)
-    (hX_col_u : ∀ k : WorkIdx n, k ≠ i' → X k u = 0)
+    (hX_col_u : ∀ k : WorkIdx n, k ≠ i'' → X k u = 0)
     (hC_ui' : C₁ u i' = 0)
     (hC_j'u : C₁ j' u = 0)
-    (hC_ji' : C₁ j i' = 0) :
+    (hC_ji'' : C₁ j i'' = 0) :
     ¬ IsSkewMat (matComm X C₁) := by
   have hXC_uj : matMul X C₁ u j = X u i * C₁ i j := by
     dsimp [matMul]
@@ -509,16 +509,20 @@ theorem monomial_shift_escapes_so {n : Nat}
     rw [foldl_single_idx (workDim n) (fun k => X j k * C₁ k u) j'.val
       (fun k hk => by rw [hX_row_j k (fun h => hk (congrArg Fin.val h))]; simp),
       dite_eq_left j'.isLt]
-  have hCX_ju : matMul C₁ X j u = C₁ j i' * X i' u := by
+  have hCX_ju : matMul C₁ X j u = C₁ j i'' * X i'' u := by
     dsimp [matMul]
-    rw [foldl_single_idx (workDim n) (fun k => C₁ j k * X k u) i'.val
+    rw [foldl_single_idx (workDim n) (fun k => C₁ j k * X k u) i''.val
       (fun k hk => by rw [hX_col_u k (fun h => hk (congrArg Fin.val h))]; simp),
-      dite_eq_left i'.isLt]
+      dite_eq_left i''.isLt]
   intro hSkew
   have hsym := hSkew u j
   dsimp [matComm] at hsym
-  rw [hXC_uj, hCX_uj, hXC_ju, hCX_ju, hC_ui', hC_j'u, hC_ji'] at hsym
-  rcases hXui with h1 | hm1 <;> rcases hCij with h2 | hm2 <;> simp [h1, hm1, h2, hm2] at hsym
+  rw [hXC_uj, hCX_uj, hXC_ju, hCX_ju, hC_ui', hC_j'u, hC_ji''] at hsym
+  rcases hXui with h1 | hm1 <;> rcases hCij with h2 | hm2
+  · simp [h1, h2] at hsym
+  · simp [h1, hm2] at hsym
+  · simp [hm1, h2] at hsym
+  · simp [hm1, hm2] at hsym
 
 -- === [BLOCK 2 END] ===
 
