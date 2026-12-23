@@ -941,11 +941,10 @@ theorem matComm_LR_diag_zero {n : Nat} (F : SignCochain n)
     exact h2
   exact hab (Fin.ext (two_pow_inj hab_pow))
 
-private theorem two_pow_ge_16_aux : ∀ (n : Nat), 4 ≤ n → 16 ≤ 2 ^ n
-  | 4, _ => by decide
-  | n + 1, hn => by
-    have h4 : 4 ≤ n := by omega
-    exact Nat.le_trans (two_pow_ge_16_aux n h4) (Nat.le_mul_of_pos_right _ (by decide : 0 < 2))
+private theorem two_pow_ge_16_aux (n : Nat) (hn : 4 ≤ n) : 16 ≤ 2 ^ n := by
+  induction hn with
+  | refl => decide
+  | step _ ih => exact Nat.le_trans ih (Nat.le_mul_of_pos_right _ (by decide : 0 < 2))
 
 /-- **Финальный мост каскада:** для любого `n ≥ 4` и произвольной калибровки `s`
     двухточечная симметрическая проекция кубического твиста `C₁^(s)` на паре `{5, 2}`
