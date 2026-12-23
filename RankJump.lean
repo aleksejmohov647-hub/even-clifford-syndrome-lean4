@@ -885,4 +885,153 @@ theorem projTwo_idempotent {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) (x y : Wo
 
 -- === [BLOCK 6b END] ===
 
+-- === [BLOCK 7 START: Финальный мост cubicCochain → S_{5,2} → sl → gl] ===
+
+/-- Сжатие симметрической части `symPart M` проектором `P_{u,v}` на пару `{u, v}` (`u ≠ v`):
+    при нулевой диагонали на `{u, v}` и дефекте `M u v = 2 * eps`, `M v u = 0`
+    проекция `P_{u,v} * (symPart M) * P_{u,v}` точно равна `(2 * eps) • S_{u,v}`. -/
+theorem symPart_two_point_projection {n : Nat} (M : WorkMat n)
+    (u v : WorkIdx n) (huv : u ≠ v) (eps : Int)
+    (huu_val : M u u = 0) (hvv_val : M v v = 0)
+    (huv_val : M u v = 2 * eps) (hvu_val : M v u = 0) (x y : WorkIdx n) :
+    matMul (projTwo u v) (matMul (symPart M) (projTwo u v)) x y =
+      (2 * eps) * elemSym u v x y := by
+  rw [matMul_projTwo_sandwich (symPart M) u v huv x y]
+  dsimp [symPart, elemSym]
+  rw [huu_val, hvv_val, huv_val, hvu_val]
+  by_cases h1 : x = u ∧ y = v
+  · simp [h1, huv]
+  · by_cases h2 : x = v ∧ y = u
+    · simp [h2, huv.symm]
+    · simp [h1, h2]
+
+private theorem two_pow_inj : ∀ {a b : Nat}, 2 ^ a = 2 ^ b → a = b
+  | 0, 0, _ => rfl
+  | 0, b + 1, h => by
+    have h1 : 2 ^ (b + 1) ≥ 2 := Nat.le_mul_of_pos_left 2 (Nat.two_pow_pos b)
+    omega
+  | a + 1, 0, h => by
+    have h1 : 2 ^ (a + 1) ≥ 2 := Nat.le_mul_of_pos_left 2 (Nat.two_pow_pos a)
+    omega
+  | a + 1, b + 1, h => by
+    have h' : 2 ^ a = 2 ^ b := by
+      have hm : 2 ^ a * 2 = 2 ^ b * 2 := h
+      omega
+    exact congrArg Nat.succ (two_pow_inj h')
+
+/-- Нулевая диагональ любого сжатого коммутатора `[L_a^{(F)}, R_b^{(F)}]_{w, w} = 0` при `a ≠ b`. -/
+theorem matComm_LR_diag_zero {n : Nat} (F : SignCochain n)
+    (a b : Fin n) (hab : a ≠ b) (w : WorkIdx n) :
+    matComm (compressedL F a) (compressedR F b) w w = 0 := by
+  rw [matComm_LR_entry, ite_eq_right]
+  intro heq
+  have hval := congrArg Fin.val heq
+  dsimp [xorIdx, genIdx, embedWork] at hval
+  have hxor : (2 ^ a.val ^^^ (w.val + 1)) ^^^ 2 ^ b.val = w.val + 1 := hval
+  have h1 : ((2 ^ a.val ^^^ (w.val + 1)) ^^^ 2 ^ b.val) ^^^ (w.val + 1) =
+      (w.val + 1) ^^^ (w.val + 1) := congrArg (· ^^^ (w.val + 1)) hxor
+  rw [Nat.xor_self] at h1
+  have hab_pow : 2 ^ a.val = 2 ^ b.val := by
+    have hassoc : (2 ^ a.val ^^^ (w.val + 1)) ^^^ 2 ^ b.val =
+        (2 ^ a.val ^^^ 2 ^ b.val) ^^^ (w.val + 1) := by
+      rw [Nat.xor_assoc, Nat.xor_comm (w.val + 1) (2 ^ b.val), ← Nat.xor_assoc]
+    rw [hassoc, Nat.xor_assoc, Nat.xor_self, Nat.xor_zero] at h1
+    exact Nat.eq_of_xor_eq_zero h1
+  exact hab (Fin.ext (two_pow_inj hab_pow))
+
+/-- **Финальный мост каскада:** для любого `n ≥ 4` и произвольной калибровки `s`
+    двухточечная симметрическая проекция кубического твиста `C₁^(s)` на паре `{5, 2}`
+    точно порождает элементарный генератор `(2 * eps) • S_{5,2}` с `eps ∈ {±1}`. -/
+theorem cubic_twist_two_point_generates_elemSym (n : Nat) (hn : 4 ≤ n)
+    (s : SignGauge n) (hs : IsValidGauge s) :
+    ∃ (u v : WorkIdx n) (eps : Int),
+      u ≠ v ∧ (eps = 1 ∨ eps = -1) ∧
+      ∀ x y : WorkIdx n,
+        matMul (projTwo u v)
+          (matMul (symPart (matComm
+            (compressedL (applyGauge s (cubicCochain n)) (axis0 hn))
+            (compressedR (applyGauge s (cubicCochain n)) (axis2 hn))))
+          (projTwo u v)) x y = (2 * eps) * elemSym u v x y := by
+  have hpow : 16 ≤ 2 ^ n := by
+    induction hn with
+    | refl => decide
+    | step _ ih => exact Nat.le_trans ih (Nat.le_mul_of_pos_right _ (by decide : 0 < 2))
+  let v : WorkIdx n := ⟨2, by dsimp [workDim]; omega⟩
+  let u : WorkIdx n := ⟨5, by dsimp [workDim]; omega⟩
+  have huv : u ≠ v := by intro h; have := congrArg Fin.val h; dsimp [u, v] at this; omega
+  have hax : axis0 hn ≠ axis2 hn := by
+    intro h; have := congrArg Fin.val h; dsimp [axis0, axis2] at this; omega
+  let C1 := matComm
+    (compressedL (applyGauge s (cubicCochain n)) (axis0 hn))
+    (compressedR (applyGauge s (cubicCochain n)) (axis2 hn))
+  have hC_uv : C1 u v = 2 ∨ C1 u v = -2 := by
+    dsimp [C1]
+    rw [matComm_LR_applyGauge s hs (cubicCochain n) (axis0 hn) (axis2 hn) u v]
+    have hbase : matComm (compressedL (cubicCochain n) (axis0 hn))
+        (compressedR (cubicCochain n) (axis2 hn)) u v = -2 := by
+      rw [matComm_LR_entry]
+      have h1 : xorIdx (xorIdx (genIdx (axis0 hn)) (embedWork v)) (genIdx (axis2 hn)) = embedWork u := by
+        apply Fin.ext; dsimp [xorIdx, genIdx, embedWork, axis0, axis2, u, v]
+      have h2 : inWorkMask (xorIdx (embedWork v) (genIdx (axis2 hn))) = true := by
+        have hv : (xorIdx (embedWork v) (genIdx (axis2 hn))).val = 7 := by
+          dsimp [xorIdx, genIdx, embedWork, axis2, v]
+        dsimp [inWorkMask]; rw [hv]; simp only [decide_eq_true_eq]; omega
+      have h3 : inWorkMask (xorIdx (genIdx (axis0 hn)) (embedWork v)) = true := by
+        have hv : (xorIdx (genIdx (axis0 hn)) (embedWork v)).val = 2 := by
+          dsimp [xorIdx, genIdx, embedWork, axis0, v]
+        dsimp [inWorkMask]; rw [hv]; simp only [decide_eq_true_eq]; omega
+      rw [ite_eq_left h1, ite_eq_left h2, ite_eq_left h3]
+      unfold cubicCochain
+      have hx1 : (genIdx (axis0 hn)).val = 1 := rfl
+      have hx2 : (xorIdx (embedWork v) (genIdx (axis2 hn))).val = 7 := by
+        dsimp [xorIdx, genIdx, embedWork, axis2, v]
+      have hx3 : (embedWork v).val = 3 := rfl
+      have hx4 : (genIdx (axis2 hn)).val = 4 := rfl
+      have hx5 : (xorIdx (genIdx (axis0 hn)) (embedWork v)).val = 2 := by
+        dsimp [xorIdx, genIdx, embedWork, axis0, v]
+      rw [hx1, hx2, hx3, hx4, hx5]; decide
+    rw [hbase]
+    rcases hs.1 (genIdx (axis0 hn)) with ha | ha <;> rcases hs.1 (genIdx (axis2 hn)) with hb | hb <;>
+    rcases hs.1 (embedWork u) with hu | hu <;> rcases hs.1 (embedWork v) with hv | hv <;>
+    simp [ha, hb, hu, hv]
+  have hC_vu : C1 v u = 0 := by
+    dsimp [C1]
+    rw [matComm_LR_applyGauge s hs (cubicCochain n) (axis0 hn) (axis2 hn) v u]
+    have hbase : matComm (compressedL (cubicCochain n) (axis0 hn))
+        (compressedR (cubicCochain n) (axis2 hn)) v u = 0 := by
+      rw [matComm_LR_entry]
+      have h1 : xorIdx (xorIdx (genIdx (axis0 hn)) (embedWork u)) (genIdx (axis2 hn)) = embedWork v := by
+        apply Fin.ext; dsimp [xorIdx, genIdx, embedWork, axis0, axis2, u, v]
+      have h2 : inWorkMask (xorIdx (embedWork u) (genIdx (axis2 hn))) = true := by
+        have hv : (xorIdx (embedWork u) (genIdx (axis2 hn))).val = 2 := by
+          dsimp [xorIdx, genIdx, embedWork, axis2, u]
+        dsimp [inWorkMask]; rw [hv]; simp only [decide_eq_true_eq]; omega
+      have h3 : inWorkMask (xorIdx (genIdx (axis0 hn)) (embedWork u)) = true := by
+        have hv : (xorIdx (genIdx (axis0 hn)) (embedWork u)).val = 7 := by
+          dsimp [xorIdx, genIdx, embedWork, axis0, u]
+        dsimp [inWorkMask]; rw [hv]; simp only [decide_eq_true_eq]; omega
+      rw [ite_eq_left h1, ite_eq_left h2, ite_eq_left h3]
+      unfold cubicCochain
+      have hx1 : (genIdx (axis0 hn)).val = 1 := rfl
+      have hx2 : (xorIdx (embedWork u) (genIdx (axis2 hn))).val = 2 := by
+        dsimp [xorIdx, genIdx, embedWork, axis2, u]
+      have hx3 : (embedWork u).val = 6 := rfl
+      have hx4 : (genIdx (axis2 hn)).val = 4 := rfl
+      have hx5 : (xorIdx (genIdx (axis0 hn)) (embedWork u)).val = 7 := by
+        dsimp [xorIdx, genIdx, embedWork, axis0, u]
+      rw [hx1, hx2, hx3, hx4, hx5]; decide
+    rw [hbase, Int.mul_zero]
+  rcases hC_uv with hpos | hneg
+  · refine ⟨u, v, 1, huv, Or.inl rfl, fun x y => ?_⟩
+    exact symPart_two_point_projection C1 u v huv 1
+      (matComm_LR_diag_zero _ _ _ hax u) (matComm_LR_diag_zero _ _ _ hax v)
+      (by omega) hC_vu x y
+  · refine ⟨u, v, -1, huv, Or.inr rfl, fun x y => ?_⟩
+    exact symPart_two_point_projection C1 u v huv (-1)
+      (matComm_LR_diag_zero _ _ _ hax u) (matComm_LR_diag_zero _ _ _ hax v)
+      (by omega) hC_vu x y
+
+-- === [BLOCK 7 END] ===
+
 end CliffordOdd.RankJump
+
