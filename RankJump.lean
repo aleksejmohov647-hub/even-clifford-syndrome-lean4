@@ -602,10 +602,9 @@ theorem comm_elemSym_elemSkew_full {n : Nat}
       mul_elemSym_elemSkew_full u v huv x y,
       mul_elemSym_elemSkew_full u v huv y x]
   by_cases h1 : x = v ∧ y = v
-  · have h2 : ¬ (y = u ∧ x = u) := fun h => huv (h.2.symm.trans h1.1)
-    simp [h1, h2]
+  · simp [h1, huv.symm]
   · by_cases h2 : x = u ∧ y = u
-    · simp [h1, h2, huv]
+    · simp [h2, huv]
     · have h1' : ¬ (y = v ∧ x = v) := fun h => h1 ⟨h.2, h.1⟩
       have h2' : ¬ (y = u ∧ x = u) := fun h => h2 ⟨h.2, h.1⟩
       simp [h1, h2, h1', h2']
@@ -658,18 +657,16 @@ theorem matTrace_elemSym_sq {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) :
       rw [Fin.foldl_succ_last]; simp only [Fin.val_castSucc, Fin.val_last]
       rw [ih (Nat.le_of_succ_le hlim), elemSym_sq_full u v huv]
       by_cases hdu : d = u.val
-      · have hne_v : d ≠ v.val := fun h => huv (Fin.ext (hdu.symm.trans h))
-        have hu_eq : (⟨d, hlim⟩ : WorkIdx n) = u := Fin.ext hdu
-        have hv_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ v := fun h => hne_v (congrArg Fin.val h)
-        simp [hu_eq, hv_ne]; omega
+      · have hu_eq : (⟨d, hlim⟩ : WorkIdx n) = u := Fin.ext hdu
+        simp [hu_eq, huv.symm]; omega
       · by_cases hdv : d = v.val
         · have hv_eq : (⟨d, hlim⟩ : WorkIdx n) = v := Fin.ext hdv
-          have hu_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ u := fun h => hdu (congrArg Fin.val h)
-          simp [hv_eq, hu_ne]; omega
+          simp [hv_eq, huv]; omega
         · have hu_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ u := fun h => hdu (congrArg Fin.val h)
           have hv_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ v := fun h => hdv (congrArg Fin.val h)
           simp [hu_ne, hv_ne]; omega
   rw [gen (workDim n) (Nat.le_refl _), ite_eq_left u.isLt, ite_eq_left v.isLt]
+  decide
 
 /-- Итоговый сертификат полного каскада `so(W_n) → sl(W_n) → gl(W_n)` при `n ≥ 4`. -/
 theorem rank_jump_cascade_law (n : Nat) (hn : 4 ≤ n) (s : SignGauge n) (hs : IsValidGauge s)
@@ -687,4 +684,3 @@ theorem rank_jump_cascade_law (n : Nat) (hn : 4 ≤ n) (s : SignGauge n) (hs : I
 -- === [BLOCK 4 END] ===
 
 end CliffordOdd.RankJump
-
