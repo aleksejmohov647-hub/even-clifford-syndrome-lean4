@@ -643,6 +643,7 @@ theorem elemSym_sq_full {n : Nat}
 theorem matTrace_elemSym_sq {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) :
     matTrace (matMul (elemSym u v) (elemSym u v)) = 2 := by
   dsimp [matTrace]
+  have huv_val : u.val ≠ v.val := fun h => huv (Fin.ext h)
   have gen : ∀ (lim : Nat) (hlim : lim ≤ workDim n),
       Fin.foldl lim (fun acc (k : Fin lim) =>
         acc + matMul (elemSym u v) (elemSym u v)
@@ -658,10 +659,10 @@ theorem matTrace_elemSym_sq {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) :
       rw [ih (Nat.le_of_succ_le hlim), elemSym_sq_full u v huv]
       by_cases hdu : d = u.val
       · have hu_eq : (⟨d, hlim⟩ : WorkIdx n) = u := Fin.ext hdu
-        simp [hu_eq, huv.symm]; omega
+        simp [hu_eq, huv]; omega
       · by_cases hdv : d = v.val
         · have hv_eq : (⟨d, hlim⟩ : WorkIdx n) = v := Fin.ext hdv
-          simp [hv_eq, huv]; omega
+          simp [hv_eq, huv.symm]; omega
         · have hu_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ u := fun h => hdu (congrArg Fin.val h)
           have hv_ne : (⟨d, hlim⟩ : WorkIdx n) ≠ v := fun h => hdv (congrArg Fin.val h)
           simp [hu_ne, hv_ne]; omega
@@ -684,3 +685,4 @@ theorem rank_jump_cascade_law (n : Nat) (hn : 4 ≤ n) (s : SignGauge n) (hs : I
 -- === [BLOCK 4 END] ===
 
 end CliffordOdd.RankJump
+
