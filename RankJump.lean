@@ -751,7 +751,7 @@ theorem matTrace_eq_zero_of_isSkewMat {n : Nat} {A : WorkMat n} (hA : IsSkewMat 
 
 -- === [BLOCK 5 END] ===
 
--- === [BLOCK 6 START: Конструктивный мост C₁ → S_{u,v} → gl(W_n)] ===
+-- === [BLOCK 6a START: Двухточечный проектор и правое умножение] ===
 
 /-- Удвоенная симметрическая часть `S(M) = M + Mᵀ` (проекция выхода из `so`). -/
 def symPart {ι : Type} (M : ι → ι → Int) (i j : ι) : Int :=
@@ -761,68 +761,35 @@ def symPart {ι : Type} (M : ι → ι → Int) (i j : ι) : Int :=
 def projTwo {n : Nat} (u v : WorkIdx n) : WorkMat n :=
   fun i j => (if i = u ∧ j = u then 1 else 0) + (if i = v ∧ j = v then 1 else 0)
 
-/-- Сжатие симметрической части `symPart M` проектором `P_{u,v}` на пару `{u, v}` (`u ≠ v`):
-    при нулевой диагонали на `{u, v}` и дефекте `M u v = 2 * eps`, `M v u = 0`
-    проекция `P_{u,v} * (symPart M) * P_{u,v}` точно равна `(2 * eps) • S_{u,v}`. -/
-theorem symPart_two_point_projection {n : Nat} (M : WorkMat n)
-    (u v : WorkIdx n) (huv : u ≠ v) (eps : Int)
-    (huu_val : M u u = 0) (hvv_val : M v v = 0)
-    (huv_val : M u v = 2 * eps) (hvu_val : M v u = 0) (x y : WorkIdx n) :
-    matMul (projTwo u v) (matMul (symPart M) (projTwo u v)) x y =
-      (2 * eps) * elemSym u v x y := by
-  have hR : ∀ (a b : WorkIdx n),
-      matMul (symPart M) (projTwo u v) a b =
-        (if b = u then symPart M a u else 0) + (if b = v then symPart M a v else 0) := by
-    intro a b
-    dsimp [matMul]
-    by_cases hbu : b = u
-    · rw [foldl_single_idx (workDim n) (fun k => symPart M a k * projTwo u v k b) u.val
-        (fun k hku => by
-          have hne : k ≠ u := fun h => hku (congrArg Fin.val h)
-          dsimp [projTwo]; simp [hbu, hne, huv]),
-        dite_eq_left u.isLt]
-      dsimp [projTwo]; simp [hbu, huv]
-    · by_cases hbv : b = v
-      · rw [foldl_single_idx (workDim n) (fun k => symPart M a k * projTwo u v k b) v.val
-          (fun k hkv => by
-            have hne : k ≠ v := fun h => hkv (congrArg Fin.val h)
-            dsimp [projTwo]; simp [hbv, hne, huv.symm]),
-          dite_eq_left v.isLt]
-        dsimp [projTwo]; simp [hbv, huv.symm]
-      · rw [foldl_all_zero (workDim n) _ (fun k => by
-          dsimp [projTwo]; simp [hbu, hbv])]
-        simp [hbu, hbv]
-  conv_lhs => unfold matMul
-  by_cases hxu : x = u
-  · rw [foldl_single_idx (workDim n)
-      (fun k => projTwo u v x k * matMul (symPart M) (projTwo u v) k y) u.val
+/-- Симметричность двухточечного проектора `P_{u,v}ᵀ = P_{u,v}`. -/
+theorem projTwo_isSymMat {n : Nat} (u v : WorkIdx n) : IsSymMat (projTwo u v) := by
+  intro i j; dsimp [projTwo]
+  by_cases h1 : j = u ∧ i = u <;> by_cases h2 : j = v ∧ i = v <;> simp_all
+
+/-- Универсальное правое умножение `A * projTwo u v` для произвольной матрицы `A : WorkMat n`. -/
+theorem matMul_projTwo_right {n : Nat} (A : WorkMat n)
+    (u v : WorkIdx n) (huv : u ≠ v) (a b : WorkIdx n) :
+    matMul A (projTwo u v) a b =
+      (if b = u then A a u else 0) + (if b = v then A a v else 0) := by
+  dsimp [matMul]
+  by_cases hbu : b = u
+  · rw [foldl_single_idx (workDim n) (fun k => A a k * projTwo u v k b) u.val
       (fun k hku => by
         have hne : k ≠ u := fun h => hku (congrArg Fin.val h)
-        dsimp [projTwo]; simp [hxu, hne, huv]),
+        dsimp [projTwo]; simp [hbu, hne, huv]),
       dite_eq_left u.isLt]
-    dsimp [projTwo]; rw [hR u y]
-    by_cases hyu : y = u
-    · dsimp [symPart, elemSym]; simp [hxu, hyu, huv, huu_val]
-    · by_cases hyv : y = v
-      · dsimp [symPart, elemSym]; simp [hxu, hyv, huv, huv.symm, huv_val, hvu_val]
-      · dsimp [elemSym]; simp [hxu, hyu, hyv, huv]
-  · by_cases hxv : x = v
-    · rw [foldl_single_idx (workDim n)
-        (fun k => projTwo u v x k * matMul (symPart M) (projTwo u v) k y) v.val
+    dsimp [projTwo]; simp [hbu, huv]
+  · by_cases hbv : b = v
+    · rw [foldl_single_idx (workDim n) (fun k => A a k * projTwo u v k b) v.val
         (fun k hkv => by
           have hne : k ≠ v := fun h => hkv (congrArg Fin.val h)
-          dsimp [projTwo]; simp [hxv, hne, huv.symm]),
+          dsimp [projTwo]; simp [hbv, hne, huv.symm]),
         dite_eq_left v.isLt]
-      dsimp [projTwo]; rw [hR v y]
-      by_cases hyu : y = u
-      · dsimp [symPart, elemSym]; simp [hxv, hyu, huv, huv.symm, huv_val, hvu_val]
-      · by_cases hyv : y = v
-        · dsimp [symPart, elemSym]; simp [hxv, hyv, huv.symm, hvv_val]
-        · dsimp [elemSym]; simp [hxv, hyu, hyv, huv.symm]
+      dsimp [projTwo]; simp [hbv, huv.symm]
     · rw [foldl_all_zero (workDim n) _ (fun k => by
-        dsimp [projTwo]; simp [hxu, hxv])]
-      dsimp [elemSym]; simp [hxu, hxv]
+        dsimp [projTwo]; simp [hbu, hbv])]
+      simp [hbu, hbv]
 
--- === [BLOCK 6 END] ===
+-- === [BLOCK 6a END] ===
 
 end CliffordOdd.RankJump
