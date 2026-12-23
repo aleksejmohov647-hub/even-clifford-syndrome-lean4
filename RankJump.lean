@@ -790,7 +790,6 @@ theorem matMul_projTwo_right {n : Nat} (A : WorkMat n)
       simp [hbu, hbv]
 
 -- === [BLOCK 6a END] ===
-
 -- === [BLOCK 6b START: Трёхсторонняя двойственность, плоский 2×2-блок и симметрия] ===
 
 /-- Общий принцип двойственности для любой симметрической матрицы `P` (`Pᵀ = P`):
@@ -842,6 +841,37 @@ theorem matMul_projTwo_sandwich_isSymMat {n : Nat} {B : WorkMat n}
   intro x y; dsimp
   rw [matMul_projTwo_sandwich B u v huv y x, matMul_projTwo_sandwich B u v huv x y, hB u v]
   simp only [and_comm]
+  rw [Int.add_right_comm (if x = u ∧ y = u then B u u else 0)]
+
+/-- Сохранение кососимметричности при двустороннем сжатии `P_{u,v} * B * P_{u,v}`. -/
+theorem matMul_projTwo_sandwich_isSkewMat {n : Nat} {B : WorkMat n}
+    (hB : IsSkewMat B) (u v : WorkIdx n) (huv : u ≠ v) :
+    IsSkewMat (fun x y => matMul (projTwo u v) (matMul B (projTwo u v)) x y) := by
+  have huu : B u u = 0 := by have h := hB u u; omega
+  have hvv : B v v = 0 := by have h := hB v v; omega
+  intro x y; dsimp
+  rw [matMul_projTwo_sandwich B u v huv y x, matMul_projTwo_sandwich B u v huv x y,
+      huu, hvv, hB u v]
+  simp only [and_comm]
+  omega
+
+/-- Проективность оператора сжатия: `Π_{u,v}(Π_{u,v}(B)) = Π_{u,v}(B)` для любой матрицы `B`. -/
+theorem matMul_projTwo_sandwich_idem {n : Nat} (B : WorkMat n)
+    (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
+    let ΠB : WorkMat n := fun a b => matMul (projTwo u v) (matMul B (projTwo u v)) a b
+    matMul (projTwo u v) (matMul ΠB (projTwo u v)) x y = ΠB x y := by
+  intro ΠB
+  rw [matMul_projTwo_sandwich ΠB u v huv x y]
+  dsimp [ΠB]
+  rw [matMul_projTwo_sandwich B u v huv u u, matMul_projTwo_sandwich B u v huv u v,
+      matMul_projTwo_sandwich B u v huv v u, matMul_projTwo_sandwich B u v huv v v,
+      matMul_projTwo_sandwich B u v huv x y]
+  rw [ite_eq_left ⟨rfl, rfl⟩,
+      ite_eq_right (fun h => huv h.2), ite_eq_right (fun h => huv h.1),
+      ite_eq_right (fun h => huv h.1), ite_eq_right (fun h => huv h.2),
+      ite_eq_right (fun h => huv.symm h.1), ite_eq_right (fun h => huv.symm h.2),
+      ite_eq_right (fun h => huv.symm h.2), ite_eq_right (fun h => huv.symm h.1)]
+  omega
 
 /-- Идемпотентность двухточечного проектора `P_{u,v} * P_{u,v} = P_{u,v}` (`u ≠ v`). -/
 theorem projTwo_idempotent {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
@@ -857,3 +887,4 @@ theorem projTwo_idempotent {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) (x y : Wo
 -- === [BLOCK 6b END] ===
 
 end CliffordOdd.RankJump
+
