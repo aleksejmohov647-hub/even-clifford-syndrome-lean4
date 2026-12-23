@@ -487,8 +487,9 @@ theorem monomial_shift_escapes_so {n : Nat}
     (hXui : X u i = 1 ∨ X u i = -1)
     (hCij : C₁ i j = 2 ∨ C₁ i j = -2)
     (hX_row_u : ∀ k : WorkIdx n, k ≠ i → X u k = 0)
-    (hX_col_u : ∀ k : WorkIdx n, k ≠ i' → X k u = 0)
+    (hX_col_j : ∀ k : WorkIdx n, k ≠ i' → X k j = 0)
     (hX_row_j : ∀ k : WorkIdx n, k ≠ j' → X j k = 0)
+    (hX_col_u : ∀ k : WorkIdx n, k ≠ i' → X k u = 0)
     (hC_ui' : C₁ u i' = 0)
     (hC_j'u : C₁ j' u = 0)
     (hC_ji' : C₁ j i' = 0) :
@@ -501,7 +502,7 @@ theorem monomial_shift_escapes_so {n : Nat}
   have hCX_uj : matMul C₁ X u j = C₁ u i' * X i' j := by
     dsimp [matMul]
     rw [foldl_single_idx (workDim n) (fun k => C₁ u k * X k j) i'.val
-      (fun k hk => by rw [hX_col_u k (fun h => hk (congrArg Fin.val h))]; simp),
+      (fun k hk => by rw [hX_col_j k (fun h => hk (congrArg Fin.val h))]; simp),
       dite_eq_left i'.isLt]
   have hXC_ju : matMul X C₁ j u = X j j' * C₁ j' u := by
     dsimp [matMul]
@@ -513,12 +514,12 @@ theorem monomial_shift_escapes_so {n : Nat}
     rw [foldl_single_idx (workDim n) (fun k => C₁ j k * X k u) i'.val
       (fun k hk => by rw [hX_col_u k (fun h => hk (congrArg Fin.val h))]; simp),
       dite_eq_left i'.isLt]
-  apply not_isSkewMat_of_sym_nonzero u j
-  dsimp [symPart, matComm]
-  rw [hXC_uj, hCX_uj, hXC_ju, hCX_ju, hC_ui', hC_j'u, hC_ji']
-  rcases hXui with h1 | hm1 <;> rcases hCij with h2 | hm2 <;> simp [h1, hm1, h2, hm2]
+  intro hSkew
+  have hsym := hSkew u j
+  dsimp [matComm] at hsym
+  rw [hXC_uj, hCX_uj, hXC_ju, hCX_ju, hC_ui', hC_j'u, hC_ji'] at hsym
+  rcases hXui with h1 | hm1 <;> rcases hCij with h2 | hm2 <;> simp [h1, hm1, h2, hm2] at hsym
 
 -- === [BLOCK 2 END] ===
 
 end CliffordOdd.RankJump
-
