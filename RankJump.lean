@@ -853,7 +853,11 @@ theorem matMul_projTwo_sandwich_isSkewMat {n : Nat} {B : WorkMat n}
   rw [matMul_projTwo_sandwich B u v huv y x, matMul_projTwo_sandwich B u v huv x y,
       huu, hvv, hB u v]
   simp only [and_comm]
-  omega
+  by_cases h1 : x = u ∧ y = v
+  · simp [h1, huv.symm]
+  · by_cases h2 : x = v ∧ y = u
+    · simp [h2]
+    · simp [h1, h2]
 
 /-- Проективность оператора сжатия: `P_{u,v}(P_{u,v}(B)) = P_{u,v}(B)` для любой матрицы `B`. -/
 theorem matMul_projTwo_sandwich_idem {n : Nat} (B : WorkMat n)
