@@ -684,5 +684,73 @@ theorem rank_jump_cascade_law (n : Nat) (hn : 4 ≤ n) (s : SignGauge n) (hs : I
 
 -- === [BLOCK 4 END] ===
 
+-- === [BLOCK 5 START: Замкнутость скобки Ли в so(W_n) и бесследовость] ===
+
+/-- Транспонирование матричного произведения: `(A * B)ᵀ_{i, j} = (Bᵀ * Aᵀ)_{i, j}`. -/
+theorem matMul_transpose_entry {n : Nat} (A B : WorkMat n) (i j : WorkIdx n) :
+    matMul A B j i = matMul (fun x y => B y x) (fun x y => A y x) i j := by
+  dsimp [matMul]
+  have gen : ∀ (lim : Nat) (hlim : lim ≤ workDim n),
+      Fin.foldl lim (fun acc (k : Fin lim) =>
+        acc + A j ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ *
+              B ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ i) 0 =
+      Fin.foldl lim (fun acc (k : Fin lim) =>
+        acc + B ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ i *
+              A j ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩) 0 := by
+    intro lim
+    induction lim with
+    | zero => intro _; rfl
+    | succ d ih =>
+      intro hlim
+      rw [Fin.foldl_succ_last, Fin.foldl_succ_last]
+      simp only [Fin.val_castSucc, Fin.val_last]
+      rw [ih (Nat.le_of_succ_le hlim), Int.mul_comm]
+  exact gen (workDim n) (Nat.le_refl _)
+
+private theorem matMul_skew_transpose_eq {n : Nat} {P Q : WorkMat n}
+    (hP : IsSkewMat P) (hQ : IsSkewMat Q) (i j : WorkIdx n) :
+    matMul (fun x y => P y x) (fun x y => Q y x) i j = matMul P Q i j := by
+  dsimp [matMul]
+  have gen : ∀ (lim : Nat) (hlim : lim ≤ workDim n),
+      Fin.foldl lim (fun acc (k : Fin lim) =>
+        acc + P ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ i *
+              Q j ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩) 0 =
+      Fin.foldl lim (fun acc (k : Fin lim) =>
+        acc + P i ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ *
+              Q ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩ j) 0 := by
+    intro lim
+    induction lim with
+    | zero => intro _; rfl
+    | succ d ih =>
+      intro hlim
+      rw [Fin.foldl_succ_last, Fin.foldl_succ_last]
+      simp only [Fin.val_castSucc, Fin.val_last]
+      have ht : P ⟨d, hlim⟩ i * Q j ⟨d, hlim⟩ = P i ⟨d, hlim⟩ * Q ⟨d, hlim⟩ j := by
+        rw [hP i ⟨d, hlim⟩, hQ ⟨d, hlim⟩ j, Int.neg_mul, Int.mul_neg, Int.neg_neg]
+      rw [ih (Nat.le_of_succ_le hlim), ht]
+  exact gen (workDim n) (Nat.le_refl _)
+
+/-- Замкнутость алгебры Ли `so(W_n)`: коммутатор двух кососимметрических матриц кососимметричен. -/
+theorem isSkewMat_matComm {n : Nat} {A B : WorkMat n}
+    (hA : IsSkewMat A) (hB : IsSkewMat B) :
+    IsSkewMat (matComm A B) := by
+  intro i j
+  dsimp [matComm]
+  rw [matMul_transpose_entry A B i j, matMul_transpose_entry B A i j,
+      matMul_skew_transpose_eq hB hA i j, matMul_skew_transpose_eq hA hB i j]
+  omega
+
+/-- Любая кососимметрическая матрица в `so(W_n)` имеет нулевой след (`Tr(A) = 0`). -/
+theorem matTrace_eq_zero_of_isSkewMat {n : Nat} {A : WorkMat n} (hA : IsSkewMat A) :
+    matTrace A = 0 := by
+  dsimp [matTrace]
+  apply foldl_all_zero
+  intro k
+  have hk := hA k k
+  omega
+
+-- === [BLOCK 5 END] ===
+
 end CliffordOdd.RankJump
+
 
