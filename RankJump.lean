@@ -526,4 +526,65 @@ theorem monomial_shift_escapes_so {n : Nat}
 
 -- === [BLOCK 2 END] ===
 
+-- === [BLOCK 3 START: Алгебраическая двойственность и S_{u,v} * A_{u,v}] ===
+
+/-- Транспонирование произведения кососимметрической и симметрической матриц:
+    если `Aᵀ = -A` и `Sᵀ = S`, то `(A * S)_{x, y} = -(S * A)_{y, x}`. -/
+theorem matMul_skew_sym_entry {n : Nat} {A S : WorkMat n}
+    (hA : IsSkewMat A) (hS : IsSymMat S) (x y : WorkIdx n) :
+    matMul A S x y = - matMul S A y x := by
+  dsimp [matMul]
+  have gen : ∀ (lim : Nat) (hlim : lim ≤ workDim n),
+      Fin.foldl lim (fun acc (k : Fin lim) =>
+        let idx : WorkIdx n := ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩
+        acc + A x idx * S idx y) 0 =
+      - Fin.foldl lim (fun acc (k : Fin lim) =>
+        let idx : WorkIdx n := ⟨k.val, Nat.lt_of_lt_of_le k.isLt hlim⟩
+        acc + S y idx * A idx x) 0 := by
+    intro lim
+    induction lim with
+    | zero => intro _; rfl
+    | succ d ih =>
+      intro hlim
+      rw [Fin.foldl_succ_last, Fin.foldl_succ_last]
+      simp only [Fin.val_castSucc, Fin.val_last]
+      have hterm : A x ⟨d, hlim⟩ * S ⟨d, hlim⟩ y = -(S y ⟨d, hlim⟩ * A ⟨d, hlim⟩ x) := by
+        rw [hA x ⟨d, hlim⟩, hS ⟨d, hlim⟩ y, Int.neg_mul, Int.mul_comm]
+      rw [ih (Nat.le_of_succ_le hlim), hterm]
+      omega
+  exact gen (workDim n) (Nat.le_refl _)
+
+/-- Произведение `S_{u,v} * A_{u,v} = E_{v,v} - E_{u,u}` по всем координатам `(x, y)`. -/
+theorem mul_elemSym_elemSkew_full {n : Nat}
+    (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
+    matMul (elemSym u v) (elemSkew u v) x y =
+      (if x = v ∧ y = v then 1 else 0) - (if x = u ∧ y = u then 1 else 0) := by
+  dsimp [matMul]
+  by_cases hxu : x = u
+  · rw [foldl_single_idx (workDim n) (fun k => elemSym u v x k * elemSkew u v k y) v.val
+      (fun k hkv => by
+        have hne : k ≠ v := fun h => hkv (congrArg Fin.val h)
+        dsimp [elemSym]; simp [hxu, hne, huv]),
+      dite_eq_left v.isLt]
+    dsimp [elemSym, elemSkew]
+    by_cases hyu : y = u
+    · simp [hxu, hyu, huv]
+    · simp [hxu, hyu, huv]
+  · by_cases hxv : x = v
+    · rw [foldl_single_idx (workDim n) (fun k => elemSym u v x k * elemSkew u v k y) u.val
+        (fun k hku => by
+          have hne : k ≠ u := fun h => hku (congrArg Fin.val h)
+          dsimp [elemSym]; simp [hxv, hne, huv.symm]),
+        dite_eq_left u.isLt]
+      dsimp [elemSym, elemSkew]
+      by_cases hyv : y = v
+      · simp [hxv, hyv, huv.symm]
+      · simp [hxv, hyv, huv.symm]
+    · rw [foldl_all_zero (workDim n) _ (fun k => by
+        dsimp [elemSym]; simp [hxu, hxv])]
+      simp [hxu, hxv]
+
+-- === [BLOCK 3 END] ===
+
 end CliffordOdd.RankJump
+
