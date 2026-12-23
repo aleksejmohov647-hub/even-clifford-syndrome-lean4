@@ -809,7 +809,6 @@ theorem matMul_projTwo_left {n : Nat} (B : WorkMat n)
       (if x = u then B u y else 0) + (if x = v then B v y else 0) := by
   rw [matMul_sym_left_eq_right (projTwo_isSymMat u v) B x y,
       matMul_projTwo_right (fun a b => B b a) u v huv y x]
-  rfl
 
 /-- Третья сторона — канонический 2×2-блок `P_{u,v} * B * P_{u,v}` в плоской форме по `(x, y)`. -/
 theorem matMul_projTwo_sandwich {n : Nat} (B : WorkMat n)
@@ -840,7 +839,7 @@ theorem matMul_projTwo_sandwich {n : Nat} (B : WorkMat n)
 theorem matMul_projTwo_sandwich_isSymMat {n : Nat} {B : WorkMat n}
     (hB : IsSymMat B) (u v : WorkIdx n) (huv : u ≠ v) :
     IsSymMat (fun x y => matMul (projTwo u v) (matMul B (projTwo u v)) x y) := by
-  intro x y
+  intro x y; dsimp
   rw [matMul_projTwo_sandwich B u v huv y x, matMul_projTwo_sandwich B u v huv x y, hB u v]
   simp only [and_comm]
 
