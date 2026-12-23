@@ -792,7 +792,7 @@ theorem symPart_two_point_projection {n : Nat} (M : WorkMat n)
       · rw [foldl_all_zero (workDim n) _ (fun k => by
           dsimp [projTwo]; simp [hbu, hbv])]
         simp [hbu, hbv]
-  dsimp [matMul]
+  conv_lhs => unfold matMul
   by_cases hxu : x = u
   · rw [foldl_single_idx (workDim n)
       (fun k => projTwo u v x k * matMul (symPart M) (projTwo u v) k y) u.val
