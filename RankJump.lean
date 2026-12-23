@@ -855,23 +855,18 @@ theorem matMul_projTwo_sandwich_isSkewMat {n : Nat} {B : WorkMat n}
   simp only [and_comm]
   omega
 
-/-- Проективность оператора сжатия: `Π_{u,v}(Π_{u,v}(B)) = Π_{u,v}(B)` для любой матрицы `B`. -/
+/-- Проективность оператора сжатия: `P_{u,v}(P_{u,v}(B)) = P_{u,v}(B)` для любой матрицы `B`. -/
 theorem matMul_projTwo_sandwich_idem {n : Nat} (B : WorkMat n)
     (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
-    let ΠB : WorkMat n := fun a b => matMul (projTwo u v) (matMul B (projTwo u v)) a b
-    matMul (projTwo u v) (matMul ΠB (projTwo u v)) x y = ΠB x y := by
-  intro ΠB
-  rw [matMul_projTwo_sandwich ΠB u v huv x y]
-  dsimp [ΠB]
+    let PB : WorkMat n := fun a b => matMul (projTwo u v) (matMul B (projTwo u v)) a b
+    matMul (projTwo u v) (matMul PB (projTwo u v)) x y = PB x y := by
+  intro PB
+  rw [matMul_projTwo_sandwich PB u v huv x y]
+  dsimp [PB]
   rw [matMul_projTwo_sandwich B u v huv u u, matMul_projTwo_sandwich B u v huv u v,
       matMul_projTwo_sandwich B u v huv v u, matMul_projTwo_sandwich B u v huv v v,
       matMul_projTwo_sandwich B u v huv x y]
-  rw [ite_eq_left ⟨rfl, rfl⟩,
-      ite_eq_right (fun h => huv h.2), ite_eq_right (fun h => huv h.1),
-      ite_eq_right (fun h => huv h.1), ite_eq_right (fun h => huv h.2),
-      ite_eq_right (fun h => huv.symm h.1), ite_eq_right (fun h => huv.symm h.2),
-      ite_eq_right (fun h => huv.symm h.2), ite_eq_right (fun h => huv.symm h.1)]
-  omega
+  simp [huv, huv.symm]
 
 /-- Идемпотентность двухточечного проектора `P_{u,v} * P_{u,v} = P_{u,v}` (`u ≠ v`). -/
 theorem projTwo_idempotent {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) (x y : WorkIdx n) :
@@ -887,4 +882,3 @@ theorem projTwo_idempotent {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) (x y : Wo
 -- === [BLOCK 6b END] ===
 
 end CliffordOdd.RankJump
-
