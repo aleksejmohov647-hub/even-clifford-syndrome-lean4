@@ -856,7 +856,7 @@ theorem matMul_projTwo_sandwich_isSkewMat {n : Nat} {B : WorkMat n}
   by_cases h1 : x = u ∧ y = v
   · simp [h1, huv.symm]
   · by_cases h2 : x = v ∧ y = u
-    · simp [h2]
+    · simp [h2, huv, huv.symm]
     · simp [h1, h2]
 
 /-- Проективность оператора сжатия: `P_{u,v}(P_{u,v}(B)) = P_{u,v}(B)` для любой матрицы `B`. -/
