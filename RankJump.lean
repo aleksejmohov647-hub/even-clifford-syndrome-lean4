@@ -477,4 +477,48 @@ theorem comm_elemSym_elemSkew_diag {n : Nat} (u v : WorkIdx n) (huv : u ≠ v) :
         ite_eq_right (fun h => huv h.2), ite_eq_left ⟨rfl, rfl⟩]; decide
   dsimp [matComm]; rw [hSA, hAS]; decide
 
+-- === [BLOCK 2 START: Распространение дефекта итерированными скобками] ===
+
+/-- Теорема распространения симметрийного дефекта итерированными скобками `[X, C₁]` на `W_n`:
+    если мономиальный оператор `X` переносит носитель дефекта `±2` матрицы `C₁`
+    в непокрытую транспонированную позицию, коммутатор `[X, C₁]` также не кососимметричен. -/
+theorem monomial_shift_escapes_so {n : Nat}
+    (X C₁ : WorkMat n) (u i i' j j' : WorkIdx n)
+    (hXui : X u i = 1 ∨ X u i = -1)
+    (hCij : C₁ i j = 2 ∨ C₁ i j = -2)
+    (hX_row_u : ∀ k : WorkIdx n, k ≠ i → X u k = 0)
+    (hX_col_u : ∀ k : WorkIdx n, k ≠ i' → X k u = 0)
+    (hX_row_j : ∀ k : WorkIdx n, k ≠ j' → X j k = 0)
+    (hC_ui' : C₁ u i' = 0)
+    (hC_j'u : C₁ j' u = 0)
+    (hC_ji' : C₁ j i' = 0) :
+    ¬ IsSkewMat (matComm X C₁) := by
+  have hXC_uj : matMul X C₁ u j = X u i * C₁ i j := by
+    dsimp [matMul]
+    rw [foldl_single_idx (workDim n) (fun k => X u k * C₁ k j) i.val
+      (fun k hk => by rw [hX_row_u k (fun h => hk (congrArg Fin.val h))]; simp),
+      dite_eq_left i.isLt]
+  have hCX_uj : matMul C₁ X u j = C₁ u i' * X i' j := by
+    dsimp [matMul]
+    rw [foldl_single_idx (workDim n) (fun k => C₁ u k * X k j) i'.val
+      (fun k hk => by rw [hX_col_u k (fun h => hk (congrArg Fin.val h))]; simp),
+      dite_eq_left i'.isLt]
+  have hXC_ju : matMul X C₁ j u = X j j' * C₁ j' u := by
+    dsimp [matMul]
+    rw [foldl_single_idx (workDim n) (fun k => X j k * C₁ k u) j'.val
+      (fun k hk => by rw [hX_row_j k (fun h => hk (congrArg Fin.val h))]; simp),
+      dite_eq_left j'.isLt]
+  have hCX_ju : matMul C₁ X j u = C₁ j i' * X i' u := by
+    dsimp [matMul]
+    rw [foldl_single_idx (workDim n) (fun k => C₁ j k * X k u) i'.val
+      (fun k hk => by rw [hX_col_u k (fun h => hk (congrArg Fin.val h))]; simp),
+      dite_eq_left i'.isLt]
+  apply not_isSkewMat_of_sym_nonzero u j
+  dsimp [symPart, matComm]
+  rw [hXC_uj, hCX_uj, hXC_ju, hCX_ju, hC_ui', hC_j'u, hC_ji']
+  rcases hXui with h1 | hm1 <;> rcases hCij with h2 | hm2 <;> simp [h1, hm1, h2, hm2]
+
+-- === [BLOCK 2 END] ===
+
 end CliffordOdd.RankJump
+
